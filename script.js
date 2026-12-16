@@ -119,7 +119,7 @@
 
   SkewMode.prototype.getTokenizer = function() {
     var isEntityKeyword = /^(?:catch|class|const|def|enum|flags|for|interface|namespace|over|var)$/;
-    var isKeyword = /^(?:as|break|case|catch|class|const|continue|def|default|else|enum|flags|finally|for|if|in|interface|is|namespace|over|return|switch|throw|try|type|var|while|@[A-Za-z_][A-Za-z0-9_]*)$/;
+    var isKeyword = /^(?:as|break|case|catch|class|const|continue|def|default|else|enum|flags|finally|for|if|in|interface|is|let|match|namespace|over|return|switch|throw|try|type|var|while|@[A-Za-z_][A-Za-z0-9_]*)$/;
     var isIdentifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
     var isWhitespace = /^\s+$/;
     var isConstant = /^(?:true|false|null|self|super|_?[A-Z][A-Z0-9_]+)$/;
@@ -801,7 +801,7 @@
     var generated = data.outputs.length ? data.outputs[0].contents : '';
 
     if (generated) {
-      html = tokenizeToHTML(currentTarget === 'js' ? jsTokenizer : csharpTokenizer, generated);
+      html = tokenizeToHTML(currentTarget === 'c#' ? csharpTokenizer : jsTokenizer, generated);
       if (isRelease) html = html.replace(/\n/g, '');
     }
 
@@ -837,7 +837,7 @@
     editor.session.setMode(skewMode);
 
     var runButton = document.querySelector('#run-button');
-    if (generated && currentTarget === 'js') {
+    if (generated && (currentTarget === 'js' || currentTarget === 'wasm')) {
       runButton.classList.remove('disabled');
       runButton.onclick = function() {
         var popup = open('', '', 'width=660, height=500');
@@ -877,6 +877,7 @@
     document.querySelector('header').classList.toggle('solid', scrollY > 500 - 50);
   };
 
+  code['tagged-enums'] = document.querySelector('#tagged-enums-example').textContent;
   renderDropdown(document.querySelector('#example-button'));
   renderDropdown(document.querySelector('#target-button'));
 

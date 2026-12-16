@@ -13,7 +13,7 @@
         <div><a id="nav-try-live" href="javascript:toggleLiveEditor()">Try Live</a></div>
         <div><a id="nav-getting-started" href="#start">Getting Started</a></div>
         <div><a id="nav-docs" href="#docs">Docs</a></div>
-        <div><a id="nav-github" href="https://github.com/evanw/skew">GitHub</a></div>
+        <div><a id="nav-github" href="https://github.com/Le0Developer/skew">GitHub</a></div>
       </section>
     </header>
 
@@ -59,8 +59,10 @@ namespace document {
       <p>
         The language and compiler are in development and are still somewhat subject to change.
         The compiler is bootstrapped, which means it's written in Skew and compiles itself.
-        It currently contains production-quality JavaScript generation and working C# generation.
-        C++ generation is next and is already in progress.
+        This version is a fork of <a href="https://github.com/evanw/skew">Evan Wallace's Skew</a>.
+        It compiles to JavaScript, TypeScript, C#, and C++, and also has an experimental WebAssembly target.
+        The fork adds <a href="#tagged-enums">tagged enums</a>, which let enum values carry data, and uses them to provide <a href="#option-result">Option and Result</a> in the standard library.
+        It can also <a href="#native-js-classes">extend native JavaScript classes</a> such as HTMLElement.
       </p>
 
       <h3 id="why">Why use it?</h3>
@@ -150,17 +152,18 @@ namespace document {
       <h4>Installation</h4>
 
       <p>
-        First, install <a href="https://nodejs.org/">node</a> if you don't have it already.
-        The release version of the compiler is cross-compiled to JavaScript and node is a JavaScript runtime.
-        Installing node also installs a package manager called <a href="https://www.npmjs.com">npm</a> that can be used to install the compiler:
+        First, install Git, <a href="https://nodejs.org/">Node.js</a>, and Python 3 if you don't have them already.
+        Then check out the fork and build the compiler:
       </p>
-      <pre><script>document.write(/Win/.test(navigator.platform) ? '' : 'sudo ')</script>npm install -g skew</pre>
+      <pre>git clone https://github.com/Le0Developer/skew.git skewc
+cd skewc
+python3 build.py default</pre>
       <p>
-        The compiler command is called "skewc".
-        Run "skewc --help" to see a list of all available command-line flags.
-        Example usage:
+        The compiler is built to "out/skewc.js".
+        Run "node out/skewc.js --help" to see the available command-line flags.
+        Here's how to compile a file called "program.sk" from the compiler directory:
       </p>
-      <pre>skewc <span class="chunk">src/*.sk</span> <span class="chunk">--output-file=compiled.js</span> <span class="chunk">--release</span></pre>
+      <pre>node out/skewc.js <span class="chunk">program.sk</span> <span class="chunk">--output-file=compiled.js</span> <span class="chunk">--release</span></pre>
 
       <h4>Examples</h4>
 
@@ -181,7 +184,7 @@ namespace document {
               Invoke the compiler to generate JavaScript code.
               Any compilation errors will show up here:
             </p>
-            <pre>skewc sparks.sk <span class="chunk">--output-file=sparks.js</span></pre>
+            <pre>node out/skewc.js sparks.sk <span class="chunk">--output-file=sparks.js</span></pre>
             <p>
               Create another file called "index.html" to serve the compiled code:
             </p>
@@ -193,7 +196,7 @@ namespace document {
               Open "index.html" in a browser to see the app.
               To build a production-ready version of your app, just add the <span class="chunk">"--release"</span> flag to the end of the compiler invocation:
             </p>
-            <pre>skewc sparks.sk <span class="chunk">--output-file=sparks.js</span> <span class="chunk">--release</span></pre>
+            <pre>node out/skewc.js sparks.sk <span class="chunk">--output-file=sparks.js</span> <span class="chunk">--release</span></pre>
           </div>
         </li>
 
@@ -208,7 +211,7 @@ namespace document {
               Invoke the compiler to generate JavaScript code.
               Any compilation errors will show up here:
             </p>
-            <pre>skewc calculator.sk <span class="chunk">--output-file=calculator.js</span></pre>
+            <pre>node out/skewc.js calculator.sk <span class="chunk">--output-file=calculator.js</span></pre>
             <p>
               That's it!
               Run the generated code to see the app:
@@ -228,7 +231,7 @@ namespace document {
               Invoke the compiler to generate C# code.
               Any compilation errors will show up here:
             </p>
-            <pre>skewc calculator.sk <span class="chunk">--output-file=calculator.cs</span></pre>
+            <pre>node out/skewc.js calculator.sk <span class="chunk">--output-file=calculator.cs</span></pre>
             <p>
               Compile the C# code to generate a .NET executable.
               The example here uses <a href="http://www.mono-project.com/">Mono</a>, an open-source implementation of Microsoft's .NET Framework.
@@ -241,10 +244,34 @@ namespace document {
             <pre>mono calculator.exe</pre>
           </div>
         </li>
+        <li class="expandable">
+          <button class="expand">Example browser app (WebAssembly)</button>
+          <div class="reveal">
+            <p>
+              Create a file called "events.sk" that looks like this:
+            </p>
+            <pre class="skew" data-content="tagged-enums"></pre>
+            <p>
+              End the output filename with ".wasm.js" to use the experimental WebAssembly target:
+            </p>
+            <pre>node out/skewc.js events.sk <span class="chunk">--output-file=events.wasm.js</span></pre>
+            <p>
+              The generated JavaScript file contains the WebAssembly module.
+              Create another file called "index.html" and open it in a browser with WebAssembly and "WeakRef" support:
+            </p>
+            <pre>&lt;body>&lt;/body>
+&lt;script src="events.wasm.js">&lt;/script>
+</pre>
+            <p>
+              You can also load "Tagged enums" in the live editor and select "WASM (Experimental)".
+              Calculator, Raytracer, and Sparks currently need the JS target.
+            </p>
+          </div>
+        </li>
       </ul>
 
       <p>
-        All of these examples use the "dynamic" type for simplicity, but you'll likely want type imports for real work.
+        The calculator and Sparks examples use the "dynamic" type for simplicity, but you'll likely want type imports for real work.
         Skew will eventually have a package manager and type imports will live there.
         I've put some <a href="https://github.com/evanw/skew-imports/tree/master/html5">HTML5 type imports</a> on GitHub for convenience in the meantime.
       </p>
@@ -873,6 +900,68 @@ def pack&lt;A, B>(first A, second B) Pair&lt;A, B> {
         </li>
 
         <li class="expandable">
+          <button class="expand">Mixins</button>
+          <div class="reveal">
+            <p>
+              You can use a mixin to share methods between classes.
+              The ":::" operator adds the methods from the mixin to the class, so "Widget" gets the "greet" method from "Greeting" in the example below.
+              Mixins require <span class="chunk">"--globalize-functions"</span> or <span class="chunk">"--release"</span>.
+              To try the example in the live editor, select "JS (Release)".
+            </p>
+            <pre class="skew">
+class Greeting {
+  def greet string { return "Hello" }
+}
+
+class Widget ::: Greeting {}
+
+@entry
+def main {
+  document.write(Widget.new.greet)
+}
+
+@import
+namespace document {
+  def write(text string)
+}
+</pre>
+          </div>
+        </li>
+
+        <li id="native-js-classes" class="expandable">
+          <button class="expand">Native JavaScript classes and annotations</button>
+          <div class="reveal">
+            <p>
+              Some JavaScript classes, such as HTMLElement, have to be extended using JavaScript's native class syntax.
+              Put "@jsclass" on the imported class and the compiler will generate ES2015 classes for all of its subclasses.
+              The subclass constructor can call the base constructor with "super", or with "super(...)" if it takes arguments.
+            </p>
+            <pre class="skew">
+@import
+@jsclass
+class HTMLElement {
+  def new
+}
+
+@export
+class GreetingElement : HTMLElement {
+  def new { super }
+  def connectedCallback { dynamic.console.log("Connected") }
+}
+</pre>
+            <p>
+              You can register this class from JavaScript by calling <span class="chunk">customElements.define("skew-greeting", GreetingElement)</span>.
+              Export the class or the methods that the browser calls so that names such as "connectedCallback" are preserved.
+            </p>
+            <ul>
+              <li><code>@keepnames</code> preserves JavaScript member names, such as fields of an options object passed to host code.</li>
+              <li><code>@global</code> on a namespace lets you group imported globals in Skew while referring to them directly in JavaScript.</li>
+              <li><code>@obfuscate</code> marks functions or types for an emitted <code>@OBFUSCATE</code> comment. Use <code>--emit-comments</code> to retain directive comments in release output.</li>
+            </ul>
+          </div>
+        </li>
+
+        <li class="expandable">
           <button class="expand">Enums and flags</button>
           <div class="reveal">
             <p>
@@ -963,6 +1052,56 @@ def test(modifiers Modifiers) {
   }
 }
 </pre>
+          </div>
+        </li>
+
+        <li id="tagged-enums" class="expandable">
+          <button class="expand">Tagged enums and pattern matching</button>
+          <div class="reveal">
+            <p>
+              A tagged enum lets each value carry different data.
+              For example, a "Move" event can carry two coordinates and a "Quit" event can carry nothing.
+              You can give the fields names or just list their types. The types can also refer to the enum's generic type parameters.
+              Write "Event.Move(3, 4)" to construct a value. When the type can be inferred from context, you can just write ".Move(3, 4)".
+            </p>
+            <pre id="tagged-enums-example" class="skew">
+enum Event {
+  Quit
+  Move(x int, y int)
+  Message(text string)
+}
+
+def describe(event Event) string {
+  match event {
+    case .Quit { return "Quit" }
+    case .Move(x, y) { return "Move to \(x), \(y)" }
+    case .Message(text) { return text }
+  }
+}
+
+@entry
+def main {
+  var event Event = .Move(3, 4)
+  if let .Move(x, _) = event {
+    document.write("New x coordinate: \(x)\n")
+  }
+  document.write(describe(event))
+}
+
+@import
+namespace document {
+  def write(text string)
+}
+</pre>
+            <p>
+              A "match" statement has to handle every variant. You can use "default" or "case _" to handle the rest.
+              If you only care about one variant, use "if let".
+              The names you give the fields are only available inside the matching block. Use "_" for a field you don't need.
+            </p>
+            <p>
+              When a tagged enum is exported to JavaScript, its values have a "tag" property and a property for each field.
+              For example, an exported "Move(3, 4)" is <span class="chunk">{tag: "Move", x: 3, y: 4}</span>.
+            </p>
           </div>
         </li>
 
@@ -1675,6 +1814,38 @@ class Demo : dynamic.DemoBase {
       </p>
 
       <ul class="standard-library">
+        <li id="option-result" class="expandable">
+          <button class="expand">Option&lt;T&gt; and Result&lt;T, E&gt;</button>
+          <div class="reveal">
+            <p>
+              Use "Option&lt;T>" when you might have a value. The value is either ".Some(value)" or ".None".
+              If you also want to say why an operation failed, use "Result&lt;T, E>". A result is either ".Ok(value)" or ".Err(error)".
+              These are both tagged enums, so you can use them with "match" and "if let". They're available without imports.
+            </p>
+            <pre class="skew">
+@entry
+def main {
+  var value Option&lt;int&gt; = .Some(21)
+  var failure Result&lt;int, string&gt; = .Err("failed")
+  var doubled = value.map&lt;int&gt;(x => x * 2).unwrapOr(0)
+  var length = failure.mapErr&lt;int&gt;(error => error.count).unwrapErr
+  document.write("Doubled value: \(doubled)\nError length: \(length)")
+}
+
+@import
+namespace document {
+  def write(text string)
+}
+</pre>
+            <p>
+              Both types expose <code>unwrap</code>, <code>unwrapOr</code>, <code>unwrapOrElse</code>, <code>map</code>, and <code>andThen</code>.
+              <code>Option</code> also provides <code>isSome</code>, <code>isNone</code>, <code>filter</code>, and <code>orElse</code>.
+              <code>Result</code> adds <code>isOk</code>, <code>isErr</code>, <code>unwrapErr</code>, <code>mapErr</code>, and the <code>ok</code> and <code>err</code> getters for converting either branch to an <code>Option</code>.
+              <code>unwrap</code> and <code>unwrapErr</code> throw on the wrong variant. <code>unwrapOrElse</code> calls its fallback only when needed and passes the error for a <code>Result</code>.
+            </p>
+          </div>
+        </li>
+
         <li class="expandable">
           <button class="expand">bool</button>
           <div class="reveal">
@@ -2593,6 +2764,122 @@ def test {
           </div>
         </li>
       </ul>
+
+      <h3>Obfuscation and JavaScript Output Options</h3>
+      <p>
+        Use <span class="chunk">"--obfuscate"</span> to enable all of the passes below in debug or release mode. Imported and exported interfaces are preserved.
+        You can also enable each pass on its own or disable it with "=false".
+        For example, <span class="chunk">"--obfuscate --obfuscate-return-values=false"</span> enables all passes except the one that changes how internal functions return values.
+      </p>
+      <p>
+        Either click an entry below to expand it or <a href="javascript:toggleSection('obfuscation-methods')">expand all entries</a> in this section to read them all at once.
+      </p>
+
+      <ul class="obfuscation-methods">
+        <li class="expandable">
+          <button class="expand">Enum value encoding</button>
+          <div class="reveal">
+            <p>
+              Assigns random numeric values to internal enums.
+              The compiler adjusts casts, comparisons, and indexing so they still behave as if the original values were used.
+              Enable this pass with <span class="chunk">"--encode-enum-values"</span>.
+            </p>
+          </div>
+        </li>
+
+        <li class="expandable">
+          <button class="expand">Object splitting</button>
+          <div class="reveal">
+            <p>
+              Spreads an internal object's fields across two to four storage records created with the object.
+              References to the original object still refer to the same object.
+              Enable this pass with <span class="chunk">"--split-objects"</span>.
+            </p>
+          </div>
+        </li>
+
+        <li class="expandable">
+          <button class="expand">Boolean encoding</button>
+          <div class="reveal">
+            <p>
+              Stores internal boolean fields as pairs of integers.
+              The compiler picks the encoding at random and inserts the code to read and write it where the field is used.
+              Enable this pass with <span class="chunk">"--encode-booleans"</span>.
+            </p>
+          </div>
+        </li>
+
+        <li class="expandable">
+          <button class="expand">Return value obfuscation</button>
+          <div class="reveal">
+            <p>
+              Puts an internal function's result in a randomly chosen slot alongside decoy values.
+              The compiler changes the callers to read the right slot.
+              In JavaScript this adds an array allocation each time a transformed function returns.
+              Enable this pass with <span class="chunk">"--obfuscate-return-values"</span>.
+            </p>
+          </div>
+        </li>
+
+        <li class="expandable">
+          <button class="expand">Enum declaration shuffling</button>
+          <div class="reveal">
+            <p>
+              Changes the order of internal enum members in the generated code and keeps their original numeric values.
+              Flags and imported or exported enums keep their declaration order.
+              Enable this pass with <span class="chunk">"--shuffle-enum-order"</span>.
+            </p>
+          </div>
+        </li>
+
+        <li class="expandable">
+          <button class="expand">Argument shuffling</button>
+          <div class="reveal">
+            <p>
+              Reorders the parameters of internal functions and updates the calls to match.
+              Arrow functions keep their original parameter order.
+              Enable this pass with <span class="chunk">"--shuffle-argument-order"</span>.
+            </p>
+          </div>
+        </li>
+
+        <li class="expandable">
+          <button class="expand">Object layout scrambling</button>
+          <div class="reveal">
+            <p>
+              Redistributes internal fields into objects or arrays created with the original object.
+              The generated code accesses the fields using short, reusable property names or numeric indexes.
+              Enable this pass with <span class="chunk">"--scramble-object-layout"</span>.
+            </p>
+          </div>
+        </li>
+
+        <li class="expandable">
+          <button class="expand">Integer encoding</button>
+          <div class="reveal">
+            <p>
+              Stores internal integer fields using XOR with a randomly chosen 8-bit key.
+              The compiler inserts the code to encode and decode the value where the field is written or read.
+              Enable this pass with <span class="chunk">"--encode-integers"</span>.
+            </p>
+          </div>
+        </li>
+
+        <li class="expandable">
+          <button class="expand">Virtual method obfuscation</button>
+          <div class="reveal">
+            <p>
+              Adds dummy arguments to internal virtual methods and encodes integer return values.
+              The compiler applies the same calling convention to related interface methods and overrides so dispatch still works.
+              Enable this pass with <span class="chunk">"--obfuscate-virtual-methods"</span>.
+            </p>
+          </div>
+        </li>
+      </ul>
+
+      <p>
+        The experimental <span class="chunk">"--js-array-records"</span> flag uses arrays for some private records. This can make the generated JavaScript smaller, although it may run more slowly.
+      </p>
     </section>
 
     <div id="live-editor" class="theme-light">
@@ -2608,6 +2895,7 @@ def test {
             <div class="item" data-load="color">Color</div>
             <div class="item" data-load="raytracer">Raytracer</div>
             <div class="item" data-load="sparks">Sparks</div>
+            <div class="item" data-load="tagged-enums">Tagged enums</div>
             <div class="item" data-load="webgl">WebGL</div>
           </div>
         </div>
@@ -2622,6 +2910,7 @@ def test {
           <div class="menu">
             <div class="item" data-target="js">JS (Debug)</div>
             <div class="item" data-target="js" data-release="true">JS (Release)</div>
+            <div class="item" data-target="wasm">WASM (Experimental)</div>
             <div class="item" data-target="c#">C#</div>
           </div>
         </div>
