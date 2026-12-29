@@ -1729,6 +1729,91 @@ def sum(x int, y int) int {
 </pre>
         </li>
 
+        <li id="macros" class="expandable">
+          <button class="expand">Compile-time functions and macros</button>
+          <div class="reveal">
+            <p>
+              Use <code>@comptime</code> to compute a value while compiling.
+              Use <code>@macro</code> to generate a Skew expression that runs in the caller's scope.
+              Both take constant arguments, including values supplied by <code>--define</code>.
+            </p>
+            <pre class="skew" data-noload="true">
+const LABEL = "dev"
+
+@comptime
+def upper(text string) string { return text.toUpperCase }
+
+@macro
+def offset(amount int) int { return "x + " + amount.toString }
+
+@export
+def label string { return upper(LABEL) }
+
+@export
+def example(x int) int { return offset(4) }
+</pre>
+            <p>
+              Compile with <code>--allow-comptime --define:LABEL=preview</code>.
+              The compiler replaces <code>upper(LABEL)</code> with <code>"PREVIEW"</code>
+              and <code>offset(4)</code> with <code>x + 4</code>.
+              A macro body returns source text. Its declared return type describes the generated expression.
+              The compiler checks that expression where the macro was called, so <code>x</code> refers to the parameter of <code>example</code>.
+            </p>
+            <p>
+              The JavaScript compiler host builds top-level Skew build functions together in a separate program.
+              Pass application values as arguments. Give each function a unique name and an explicit return type.
+              Build functions cannot be generic.
+            </p>
+            <p>
+              To supply a function from JavaScript, add <code>@import</code> on a separate line.
+              File access is opt-in. For example, a project can declare its own text and binary loaders in <code>main.sk</code>.
+            </p>
+            <pre class="skew" data-noload="true">
+@comptime
+@import
+def embed(name string) string
+
+@comptime
+@import
+def embedBytes(name string) bytes
+
+@export
+def css string { return embed("theme.css") }
+
+@export
+def icon bytes { return embedBytes("icon.png") }
+</pre>
+            <p>
+              Supply both callbacks in <code>assets.cjs</code> and compile with <code>--macros=assets.cjs</code>.
+              These names have no special meaning to Skew. This plugin resolves paths relative to its own directory.
+            </p>
+            <pre class="js">
+const fs = require('node:fs')
+const path = require('node:path')
+
+exports.embed = name => fs.readFileSync(path.join(__dirname, name), 'utf8')
+exports.embedBytes = name => fs.readFileSync(path.join(__dirname, name))
+</pre>
+            <p>
+              With the JavaScript API, pass the callbacks directly in <code>macros</code>.
+              They run synchronously. A Skew <a href="#bytes">bytes</a> value corresponds to a JavaScript <code>Uint8Array</code>.
+              Use <code>allowComptime: true</code> to enable Skew-authored build functions.
+            </p>
+            <pre class="js">
+const compiler = require('./skew-api.min.js').create()
+const result = compiler.compile({
+  target: 'js',
+  inputs: [{name: 'main.sk', contents: require('node:fs').readFileSync('main.sk', 'utf8')}],
+  macros: require('./assets.cjs')
+})
+</pre>
+            <p>
+              Only enable build code you trust. It runs in the compiler process without a sandbox, even during type checking.
+              The live editor on this page does not enable build code.
+            </p>
+          </div>
+        </li>
+
         <li class="expandable">
           <button class="expand">The "dynamic" type</button>
           <div class="reveal">
@@ -2441,6 +2526,10 @@ def assert(truth bool)
               These annotations trigger special behaviors in the compiler for the symbols they annotate.
             </p>
             <pre class="skew" data-noload="true">
+# Compute a value or generate an expression at compile time
+def @comptime
+def @macro
+
 # Using "@alwaysinline" warns if inlining wasn't possible
 def @alwaysinline
 def @neverinline
