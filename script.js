@@ -124,7 +124,7 @@
     var isWhitespace = /^\s+$/;
     var isConstant = /^(?:true|false|null|self|super|_?[A-Z][A-Z0-9_]+)$/;
     var isNumber = /^(?:\d+\.\d+[eE][-+]?\d+|\d+\.\d+|0b[0-1]+|0o[0-7]+|0x[A-Fa-f0-9]+|\d+[eE][-+]?\d+|\d+|'.*)$/;
-    var isType = /^(?:int|string|double|bool|fn|_?[A-Z][A-Za-z0-9_]*)$/;
+    var isType = /^(?:int|string|double|bool|bytes|fn|_?[A-Z][A-Za-z0-9_]*)$/;
     var self = this;
 
     return {
@@ -877,6 +877,7 @@
     document.querySelector('header').classList.toggle('solid', scrollY > 500 - 50);
   };
 
+  code['bytes'] = document.querySelector('#bytes-example').textContent;
   code['tagged-enums'] = document.querySelector('#tagged-enums-example').textContent;
   renderDropdown(document.querySelector('#example-button'));
   renderDropdown(document.querySelector('#target-button'));

@@ -62,7 +62,8 @@ namespace document {
         This version is a fork of <a href="https://github.com/evanw/skew">Evan Wallace's Skew</a>.
         It compiles to JavaScript, TypeScript, C#, and C++, and also has an experimental WebAssembly target.
         The fork adds <a href="#tagged-enums">tagged enums</a>, which let enum values carry data, and uses them to provide <a href="#option-result">Option and Result</a> in the standard library.
-        It can also <a href="#native-js-classes">extend native JavaScript classes</a> such as HTMLElement.
+        The <a href="#bytes">bytes</a> type stores binary data in a fixed-length buffer.
+        Skew can also <a href="#native-js-classes">extend native JavaScript classes</a> such as HTMLElement.
       </p>
 
       <h3 id="why">Why use it?</h3>
@@ -519,7 +520,7 @@ def test {
   for c = 0; c &lt; 5; c++ {
   }
 
-  # For-in loop (currently only for List&lt;T>)
+  # For-in loop (works with List&lt;T> and bytes)
   for d in [0, 1, 2, 3, 4] {
   }
 }
@@ -2042,6 +2043,71 @@ class Box&lt;T> {
           </div>
         </li>
 
+        <li id="bytes" class="expandable">
+          <button class="expand">bytes</button>
+          <div class="reveal">
+            <p>
+              Use "bytes" for a fixed number of mutable, unsigned bytes.
+              "bytes.new(n)" allocates n bytes filled with zeros.
+              To initialize a buffer from a list literal, give it the type "bytes".
+              Without a type annotation, "var data = [1, 2, 3]" creates a List&lt;int>.
+            </p>
+            <p>
+              Indexing starts at zero. Reads return an int between 0 and 255.
+              Writes keep the low eight bits, so storing -1 gives 255 and storing 256 gives 0.
+              This example separates a packet's header from its payload and sums the payload bytes.
+            </p>
+            <pre id="bytes-example" class="skew">
+@entry
+def main {
+  var packet bytes = [2, 10, 20]
+  var payload = packet.slice(1)
+  packet[1] = -1
+
+  # The slice still contains 10 and 20
+  var sum = 0
+  for value in payload {
+    sum += value
+  }
+  document.write("Packet byte: \(packet[1])\n") # 255
+  document.write("Payload sum: \(sum)")         # 30
+}
+
+@import
+namespace document {
+  def write(text string)
+}
+</pre>
+            <p>
+              "slice(start, end)" copies bytes from start up to but excluding end.
+              Omitting end copies through the last byte. "clone" copies the whole buffer.
+              "toList" and "bytes.fromList" also make independent copies.
+            </p>
+            <pre class="skew" data-noload="true">
+class bytes {
+  def new(count int)
+  def count int
+  def isEmpty bool
+  def [](index int) int
+  def []=(index int, value int) int
+  def clone bytes
+  def slice(start int) bytes
+  def slice(start int, end int) bytes
+  def toList List&lt;int>
+}
+
+namespace bytes {
+  def fromList(values List&lt;int>) bytes
+}
+</pre>
+            <p>
+              JavaScript and TypeScript use Uint8Array. WebAssembly uses a Uint8Array
+              in the JavaScript host. C# uses byte[] and C++ uses Skew::Bytes
+              backed by std::vector&lt;unsigned char>.
+            </p>
+          </div>
+        </li>
+
         <li class="expandable">
           <button class="expand">List&lt;T></button>
           <div class="reveal">
@@ -2890,6 +2956,7 @@ def test {
         <div class="dropdown">
           <button id="example-button" class="button">Load example &#9662;</button>
           <div class="menu">
+            <div class="item" data-load="bytes">Bytes</div>
             <div class="item" data-load="calculator-browser">Calculator</div>
             <div class="item" data-load="color">Color</div>
             <div class="item" data-load="raytracer">Raytracer</div>
