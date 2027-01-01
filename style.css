@@ -540,7 +540,6 @@ pre .button {
 #compiler-options label:hover { background: #eef6fa; }
 #compiler-options input { margin: 0 0 0 3px; accent-color: #287ba7; }
 #compiler-options label:has(:disabled), #pass-count { color: #777; font-weight: normal; }
-#compiler-options p { margin: 6px 0 0; color: #874518; font: 12px/16px Roboto, sans-serif; }
 #target-button:focus-visible { outline: 2px solid #287ba7; }
 #run-button:disabled { opacity: .5; cursor: default; }
 #editor-generated-buttons { z-index: 8; }

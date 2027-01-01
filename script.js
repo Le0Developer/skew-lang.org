@@ -798,8 +798,6 @@
       all.indeterminate = count > 0 && count < total;
       all.checked = count === total;
       document.querySelector('#pass-count').textContent = count + ' / ' + total;
-      document.querySelector('#integrity-note').hidden = !compilerOptions.jsIntegrityTags;
-      document.querySelector('#binding-note').hidden = !compilerOptions.jsBindImports;
       button.querySelector('span').textContent = names[currentTarget] +
         (isRelease ? ' (Release)' : ' (Debug)') + (extras ? ' +' + extras : '');
     }
@@ -824,6 +822,7 @@
     };
     menu.onchange = function(e) {
       if (e.target === all) {
+        if (currentTarget === 'js') selected.jsMangle = all.checked;
         forEach.call(passes, function(input) {
           if (!input.disabled) selected[input.name] = all.checked;
         });
