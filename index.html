@@ -3145,13 +3145,55 @@ def test {
       <div id="editor-generated-label">Output</div>
       <div id="editor-generated-buttons">
         <button id="run-button" class="button">Run</button>
-        <div class="dropdown">
-          <button id="target-button" class="button"><span>JS (Debug)</span> &#9662;</button>
-          <div class="menu">
-            <div class="item" data-target="js">JS (Debug)</div>
-            <div class="item" data-target="js" data-release="true">JS (Release)</div>
-            <div class="item" data-target="wasm">WASM (Experimental)</div>
-            <div class="item" data-target="c#">C#</div>
+        <div class="dropdown" id="compiler-options">
+          <button id="target-button" class="button" aria-controls="target-menu" aria-expanded="false"><span>JS (Debug)</span> &#9662;</button>
+          <div id="target-menu" class="menu" role="group" aria-label="Compiler options">
+            <div class="target-row">
+              <select id="target-language" aria-label="Output language">
+                <option value="js">JavaScript</option>
+                <option value="ts">TypeScript</option>
+                <option value="wasm">WASM (Experimental)</option>
+                <option value="c#">C#</option>
+                <option value="c++">C++</option>
+              </select>
+              <label><input type="checkbox" id="release-mode"> Release</label>
+              <button type="button" id="reset-options">Reset</button>
+            </div>
+            <fieldset>
+              <legend>Optimizations</legend>
+              <div class="option-grid">
+                <label title="--fold-constants" data-release><input type="checkbox" name="foldAllConstants"> Fold constants</label>
+                <label title="--inline-functions" data-release><input type="checkbox" name="inlineAllFunctions"> Inline functions</label>
+                <label title="--globalize-functions" data-release><input type="checkbox" name="globalizeAllFunctions"> Globalize functions</label>
+                <label title="--js-mangle" data-js data-release><input type="checkbox" name="jsMangle"> Mangle names</label>
+                <label title="--js-minify" data-js data-release><input type="checkbox" name="jsMinify"> Minify output</label>
+                <label title="--js-array-records" data-js><input type="checkbox" name="jsArrayRecords"> Use array records</label>
+              </div>
+            </fieldset>
+            <fieldset id="obfuscation-options">
+              <legend><label><input type="checkbox" id="obfuscate-all"> Obfuscation <span id="pass-count"></span></label></legend>
+              <div class="option-grid">
+                <label title="--encode-enum-values"><input type="checkbox" name="encodeEnumValues"> Encode enum values</label>
+                <label title="--split-objects"><input type="checkbox" name="splitObjects"> Split objects</label>
+                <label title="--encode-booleans"><input type="checkbox" name="encodeBooleans"> Encode booleans</label>
+                <label title="--obfuscate-return-values"><input type="checkbox" name="obfuscateReturnValues"> Hide return values</label>
+                <label title="--shuffle-enum-order"><input type="checkbox" name="shuffleEnumOrder"> Shuffle enum order</label>
+                <label title="--shuffle-argument-order"><input type="checkbox" name="shuffleArgumentOrder"> Shuffle arguments</label>
+                <label title="--scramble-object-layout"><input type="checkbox" name="scrambleObjectLayout"> Scramble object layout</label>
+                <label title="--encode-integers"><input type="checkbox" name="encodeIntegers"> Encode integers</label>
+                <label title="--obfuscate-virtual-methods"><input type="checkbox" name="obfuscateVirtualMethods"> Obfuscate virtual methods</label>
+                <label title="--js-obfuscate-expressions" data-js><input type="checkbox" name="jsObfuscateExpressions"> Rewrite expressions</label>
+                <label title="--js-obfuscate-calls" data-js><input type="checkbox" name="jsObfuscateCalls"> Multiplex functions</label>
+                <label title="--js-obfuscate-strings" data-js><input type="checkbox" name="jsObfuscateStrings"> Encode strings</label>
+                <label title="--js-flatten-control-flow" data-js><input type="checkbox" name="jsFlattenControlFlow"> Flatten control flow</label>
+                <label title="--js-bind-imports" data-js><input type="checkbox" name="jsBindImports"> Bind imports at startup</label>
+                <label title="--js-inject-dead-code" data-js><input type="checkbox" name="jsInjectDeadCode"> Inject dead code</label>
+                <label title="--js-stateful-values" data-js><input type="checkbox" name="jsStatefulValues"> Use stateful iterators</label>
+                <label title="--js-integrity-tags" data-js><input type="checkbox" name="jsIntegrityTags"> Check integrity tags</label>
+              </div>
+              <p id="integrity-note" hidden>Failed integrity checks can change numeric values and corrupt results.</p>
+              <p id="binding-note" hidden>Bound imports must be available at startup.</p>
+            </fieldset>
           </div>
         </div>
       </div>

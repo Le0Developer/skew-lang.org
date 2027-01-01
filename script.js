@@ -619,7 +619,8 @@
   }
 
   function update() {
-    translationWorker.compileAsync({
+    document.querySelector('#run-button').disabled = true;
+    translationWorker.compileAsync(Object.assign({}, compilerOptions, {
       type: 'compile',
       target: currentTarget,
       release: isRelease,
@@ -627,7 +628,7 @@
         name: '<stdin>',
         contents: editor.getValue(),
       }],
-    });
+    }));
 
     tooltipWorker.compileAsync({
       type: 'compile',
@@ -749,14 +750,92 @@
         element.blur();
       }
 
-      else if (e.target.dataset.target) {
-        document.querySelector('#target-button span').textContent = e.target.textContent;
-        currentTarget = e.target.dataset.target;
-        isRelease = !!e.target.dataset.release;
-        update();
-        element.blur();
+    };
+  }
+
+  var compilerOptions = {};
+
+  function renderCompilerOptions() {
+    var container = document.querySelector('#compiler-options');
+    var button = document.querySelector('#target-button');
+    var menu = document.querySelector('#target-menu');
+    var language = document.querySelector('#target-language');
+    var release = document.querySelector('#release-mode');
+    var all = document.querySelector('#obfuscate-all');
+    var passes = menu.querySelectorAll('#obfuscation-options input[name]');
+    var options = menu.querySelectorAll('input[name]');
+    var selected = {};
+    var names = {js: 'JS', ts: 'TS', wasm: 'WASM', 'c#': 'C#', 'c++': 'C++'};
+
+    function refresh() {
+      currentTarget = language.value;
+      isRelease = release.checked;
+      compilerOptions = {};
+      var count = 0;
+      var total = 0;
+      var extras = 0;
+      forEach.call(options, function(input) {
+        var label = input.parentNode;
+        var hidden = label.hasAttribute('data-js') && currentTarget !== 'js';
+        var preset = isRelease && label.hasAttribute('data-release');
+        label.hidden = hidden;
+        input.disabled = hidden || preset;
+        input.checked = preset || !!selected[input.name];
+        if (hidden) return;
+        if (input.checked && !preset) {
+          compilerOptions[input.name] = true;
+          extras++;
+        }
+        if (input.closest('#obfuscation-options')) {
+          total++;
+          if (input.checked) count++;
+        }
+      });
+      all.indeterminate = count > 0 && count < total;
+      all.checked = count === total;
+      document.querySelector('#pass-count').textContent = count + ' / ' + total;
+      document.querySelector('#integrity-note').hidden = !compilerOptions.jsIntegrityTags;
+      document.querySelector('#binding-note').hidden = !compilerOptions.jsBindImports;
+      button.querySelector('span').textContent = names[currentTarget] +
+        (isRelease ? ' (Release)' : ' (Debug)') + (extras ? ' +' + extras : '');
+    }
+
+    function openMenu(open) {
+      container.classList.toggle('open', open);
+      button.setAttribute('aria-expanded', String(open));
+    }
+    button.onclick = function() { openMenu(!container.classList.contains('open')); };
+    document.addEventListener('mousedown', function(e) {
+      if (!container.contains(e.target)) openMenu(false);
+    });
+    document.addEventListener('focusin', function(e) {
+      if (!container.contains(e.target)) openMenu(false);
+    });
+    container.onkeydown = function(e) {
+      if (e.key === 'Escape' && container.classList.contains('open')) {
+        e.stopPropagation();
+        openMenu(false);
+        button.focus();
       }
     };
+    menu.onchange = function(e) {
+      if (e.target === all) {
+        forEach.call(passes, function(input) {
+          if (!input.disabled) selected[input.name] = all.checked;
+        });
+      } else if (e.target.name) {
+        selected[e.target.name] = e.target.checked;
+      }
+      refresh();
+      update();
+    };
+    document.querySelector('#reset-options').onclick = function() {
+      selected = {};
+      release.checked = false;
+      refresh();
+      update();
+    };
+    refresh();
   }
 
   toggleSection = function(className) {
@@ -801,11 +880,11 @@
     var generated = data.outputs.length ? data.outputs[0].contents : '';
 
     if (generated) {
-      html = tokenizeToHTML(currentTarget === 'c#' ? csharpTokenizer : jsTokenizer, generated);
-      if (isRelease) html = html.replace(/\n/g, '');
+      html = currentTarget === 'c++' ? escapeForHTML(generated) :
+        tokenizeToHTML(currentTarget === 'c#' ? csharpTokenizer : jsTokenizer, generated);
     }
 
-    output.innerHTML = '<pre' + (isRelease && generated ? ' class="character-wrap"' : '') + '>' + html + '</pre>';
+    output.innerHTML = '<pre' + ((isRelease || compilerOptions.jsMinify) && generated && (currentTarget === 'js' || currentTarget === 'wasm') ? ' class="character-wrap"' : '') + '>' + html + '</pre>';
 
     var allDiagnostics = [];
     skewMode.diagnosticsByLine = {};
@@ -837,6 +916,7 @@
     editor.session.setMode(skewMode);
 
     var runButton = document.querySelector('#run-button');
+    runButton.disabled = !generated || (currentTarget !== 'js' && currentTarget !== 'wasm');
     if (generated && (currentTarget === 'js' || currentTarget === 'wasm')) {
       runButton.classList.remove('disabled');
       runButton.onclick = function() {
@@ -880,7 +960,7 @@
   code['bytes'] = document.querySelector('#bytes-example').textContent;
   code['tagged-enums'] = document.querySelector('#tagged-enums-example').textContent;
   renderDropdown(document.querySelector('#example-button'));
-  renderDropdown(document.querySelector('#target-button'));
+  renderCompilerOptions();
 
   document.onkeydown = function(e) {
     if (e.which === 27 && isLiveEditorOpen) {

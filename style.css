@@ -477,3 +477,73 @@ pre .button {
   0% { transform: translateY(0); }
   100% { transform: translateY(-8112px); } /* 338 * 24px */
 }
+
+#compiler-options .menu {
+  width: min(390px, calc(100vw - 54px));
+  max-height: calc(100vh - 135px);
+  overflow: auto;
+  padding: 12px;
+  font-size: 13px;
+  color: #333;
+  box-shadow: 0 5px 16px rgba(0,0,0,.18);
+}
+
+#compiler-options .target-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#compiler-options select {
+  font: inherit;
+  padding: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+#reset-options {
+  background: none;
+  border: none;
+  color: #26749b;
+  cursor: pointer;
+  font: inherit;
+}
+
+#compiler-options fieldset {
+  margin: 12px 0 0;
+  padding: 5px 0 0;
+  border: 0;
+  border-top: 1px solid #ddd;
+  min-width: 0;
+}
+
+#compiler-options legend {
+  padding: 0 8px 0 0;
+  font-weight: bold;
+}
+
+#compiler-options .option-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 2px 6px;
+}
+
+#compiler-options label:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  cursor: pointer;
+}
+
+#compiler-options label:hover { background: #eef6fa; }
+#compiler-options input { margin: 0 0 0 3px; accent-color: #287ba7; }
+#compiler-options label:has(:disabled), #pass-count { color: #777; font-weight: normal; }
+#compiler-options p { margin: 6px 0 0; color: #874518; font: 12px/16px Roboto, sans-serif; }
+#target-button:focus-visible { outline: 2px solid #287ba7; }
+#run-button:disabled { opacity: .5; cursor: default; }
+#editor-generated-buttons { z-index: 8; }
+@media (max-width: 680px) {
+  #editor-generated-label { display: none; }
+}
