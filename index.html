@@ -2921,9 +2921,14 @@ def test {
 
       <h3>Obfuscation and JavaScript Output Options</h3>
       <p>
-        Use <span class="chunk">"--obfuscate"</span> to enable all of the passes below in debug or release mode. Imported and exported interfaces are preserved.
-        You can also enable each pass on its own or disable it with "=false".
-        For example, <span class="chunk">"--obfuscate --obfuscate-return-values=false"</span> enables all passes except the one that changes how internal functions return values.
+        Use <code>--obfuscate</code> or <code>obfuscate: true</code> in the JavaScript API to enable all applicable passes in debug or release builds.
+        You can also enable individual passes. Options beginning with <code>--js-</code> apply only to JavaScript output.
+      </p>
+      <p>
+        An explicit <code>false</code> overrides the global setting in either order.
+        For example, if your application loads imports after startup, use <code>--obfuscate --js-bind-imports=false</code>
+        or pass <code>{ obfuscate: true, jsBindImports: false }</code> to the compiler.
+        Obfuscation can increase output size, memory use, and execution time.
       </p>
       <p>
         Either click an entry below to expand it or <a href="javascript:toggleSection('obfuscation-methods')">expand all entries</a> in this section to read them all at once.
@@ -2936,7 +2941,7 @@ def test {
             <p>
               Assigns random numeric values to internal enums.
               The compiler adjusts casts, comparisons, and indexing so they still behave as if the original values were used.
-              Enable this pass with <span class="chunk">"--encode-enum-values"</span>.
+              Enable this pass with <code>--encode-enum-values</code> or <code>encodeEnumValues: true</code> in the JavaScript API.
             </p>
           </div>
         </li>
@@ -2947,7 +2952,7 @@ def test {
             <p>
               Spreads an internal object's fields across two to four storage records created with the object.
               References to the original object still refer to the same object.
-              Enable this pass with <span class="chunk">"--split-objects"</span>.
+              Enable this pass with <code>--split-objects</code> or <code>splitObjects: true</code> in the JavaScript API.
             </p>
           </div>
         </li>
@@ -2958,7 +2963,7 @@ def test {
             <p>
               Stores internal boolean fields as pairs of integers.
               The compiler picks the encoding at random and inserts the code to read and write it where the field is used.
-              Enable this pass with <span class="chunk">"--encode-booleans"</span>.
+              Enable this pass with <code>--encode-booleans</code> or <code>encodeBooleans: true</code> in the JavaScript API.
             </p>
           </div>
         </li>
@@ -2970,7 +2975,7 @@ def test {
               Puts an internal function's result in a randomly chosen slot alongside decoy values.
               The compiler changes the callers to read the right slot.
               In JavaScript this adds an array allocation each time a transformed function returns.
-              Enable this pass with <span class="chunk">"--obfuscate-return-values"</span>.
+              Enable this pass with <code>--obfuscate-return-values</code> or <code>obfuscateReturnValues: true</code> in the JavaScript API.
             </p>
           </div>
         </li>
@@ -2981,7 +2986,7 @@ def test {
             <p>
               Changes the order of internal enum members in the generated code and keeps their original numeric values.
               Flags and imported or exported enums keep their declaration order.
-              Enable this pass with <span class="chunk">"--shuffle-enum-order"</span>.
+              Enable this pass with <code>--shuffle-enum-order</code> or <code>shuffleEnumOrder: true</code> in the JavaScript API.
             </p>
           </div>
         </li>
@@ -2992,7 +2997,7 @@ def test {
             <p>
               Reorders the parameters of internal functions and updates the calls to match.
               Arrow functions keep their original parameter order.
-              Enable this pass with <span class="chunk">"--shuffle-argument-order"</span>.
+              Enable this pass with <code>--shuffle-argument-order</code> or <code>shuffleArgumentOrder: true</code> in the JavaScript API.
             </p>
           </div>
         </li>
@@ -3003,7 +3008,7 @@ def test {
             <p>
               Redistributes internal fields into objects or arrays created with the original object.
               The generated code accesses the fields using short, reusable property names or numeric indexes.
-              Enable this pass with <span class="chunk">"--scramble-object-layout"</span>.
+              Enable this pass with <code>--scramble-object-layout</code> or <code>scrambleObjectLayout: true</code> in the JavaScript API.
             </p>
           </div>
         </li>
@@ -3014,7 +3019,7 @@ def test {
             <p>
               Stores internal integer fields using XOR with a randomly chosen 8-bit key.
               The compiler inserts the code to encode and decode the value where the field is written or read.
-              Enable this pass with <span class="chunk">"--encode-integers"</span>.
+              Enable this pass with <code>--encode-integers</code> or <code>encodeIntegers: true</code> in the JavaScript API.
             </p>
           </div>
         </li>
@@ -3025,7 +3030,87 @@ def test {
             <p>
               Adds dummy arguments to internal virtual methods and encodes integer return values.
               The compiler applies the same calling convention to related interface methods and overrides so dispatch still works.
-              Enable this pass with <span class="chunk">"--obfuscate-virtual-methods"</span>.
+              Enable this pass with <code>--obfuscate-virtual-methods</code> or <code>obfuscateVirtualMethods: true</code> in the JavaScript API.
+            </p>
+          </div>
+        </li>
+
+        <li class="expandable">
+          <button class="expand">Expression obfuscation</button>
+          <div class="reveal">
+            <p>
+              Rewrites eligible 32-bit arithmetic and bitwise operations using mixed Boolean arithmetic. Combines adjacent expressions, simplifies branches, and stores integers and strings in local arrays.
+              Enable this pass with <code>--js-obfuscate-expressions</code> or <code>jsObfuscateExpressions: true</code> in the JavaScript API.
+            </p>
+          </div>
+        </li>
+
+        <li class="expandable">
+          <button class="expand">Function tables and multiplexing</button>
+          <div class="reveal">
+            <p>
+              Routes private global calls through a computed table. Functions with different signatures can share a body selected by a numeric argument. The original functions remain callable as callbacks.
+              Enable this pass with <code>--js-obfuscate-calls</code> or <code>jsObfuscateCalls: true</code> in the JavaScript API.
+            </p>
+          </div>
+        </li>
+
+        <li class="expandable">
+          <button class="expand">String encoding</button>
+          <div class="reveal">
+            <p>
+              Stores nonempty string expressions in a shared pool and decodes them on access. Property names and comments can remain visible. Anyone with the output can recover the strings.
+              Enable this pass with <code>--js-obfuscate-strings</code> or <code>jsObfuscateStrings: true</code> in the JavaScript API.
+            </p>
+          </div>
+        </li>
+
+        <li class="expandable">
+          <button class="expand">Control flow flattening</button>
+          <div class="reveal">
+            <p>
+              Shuffles statements, branches, and nested loops into a state machine. Exception handlers, switches, and loops whose jumps depend on them retain their original structure.
+              Enable this pass with <code>--js-flatten-control-flow</code> or <code>jsFlattenControlFlow: true</code> in the JavaScript API.
+            </p>
+          </div>
+        </li>
+
+        <li class="expandable">
+          <button class="expand">Import binding</button>
+          <div class="reveal">
+            <p>
+              Captures imported functions and concrete prototype methods at startup. Imports must already exist when the script loads. Later replacements and instance overrides have no effect on captured calls.
+              Enable this pass with <code>--js-bind-imports</code> or <code>jsBindImports: true</code> in the JavaScript API.
+            </p>
+          </div>
+        </li>
+
+        <li class="expandable">
+          <button class="expand">Dead code injection</button>
+          <div class="reveal">
+            <p>
+              Copies up to four statements from the same function into an unreachable branch or dispatcher case. The compiler prefers existing branches and generates a small decoy if no statements qualify.
+              Enable this pass with <code>--js-inject-dead-code</code> or <code>jsInjectDeadCode: true</code> in the JavaScript API.
+            </p>
+          </div>
+        </li>
+
+        <li class="expandable">
+          <button class="expand">Stateful value iterators</button>
+          <div class="reveal">
+            <p>
+              Reads local constants and enabled function and import tables through sequential iterators. Each iterator expires after one second. If a sequence expires, the program uses its original values.
+              Enable this pass with <code>--js-stateful-values</code> or <code>jsStatefulValues: true</code> in the JavaScript API.
+            </p>
+          </div>
+        </li>
+
+        <li class="expandable">
+          <button class="expand">Object integrity tags</button>
+          <div class="reveal">
+            <p>
+              Marks eligible private objects and arrays with non-enumerable symbol properties. A failed identity check can silently corrupt results. It changes up to three writable numeric properties once per guarded object, including objects accessed later. Requires <code>Symbol</code>, <code>WeakMap</code>, and <code>WeakSet</code>.
+              Enable this pass with <code>--js-integrity-tags</code> or <code>jsIntegrityTags: true</code> in the JavaScript API.
             </p>
           </div>
         </li>
