@@ -70,6 +70,10 @@
   };
 
   function BaseMode() {
+    // Ace copies these word boundaries into the session on every mode change.
+    var text = ace.require('ace/mode/text').Mode.prototype;
+    this.tokenRe = text.tokenRe;
+    this.nonTokenRe = text.nonTokenRe;
   }
 
   BaseMode.prototype.createWorker = function() {
