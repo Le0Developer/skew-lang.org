@@ -3215,10 +3215,7 @@ const result = counter.value(4, 912, 36) ^ 173;</pre>
         <li class="expandable">
           <button class="expand">Expression obfuscation</button>
           <div class="reveal">
-            <p>
-              Rewrites eligible 32-bit arithmetic and bitwise operations using mixed Boolean arithmetic. Addition, subtraction, AND, OR, and XOR choose among nine form combinations; multiplication retains 32-bit results. Operands are evaluated once. Repeated literals use function-local constant storage.
-              Enable this pass with <code>--js-obfuscate-expressions</code> or <code>jsObfuscateExpressions: true</code> in the JavaScript API.
-            </p>
+            <p>Rewrites up to eight eligible integer operations per function or shared dispatcher as inline mixed Boolean arithmetic. Real mangled local temporaries evaluate operands once; there are no shared MBA wrapper functions. Addition, subtraction, AND, OR, and XOR vary across nine form combinations. Integer multiplication keeps the native 32-bit multiply primitive inside an inline identity. Enable with <code>--js-obfuscate-expressions</code> or <code>jsObfuscateExpressions: true</code>.</p>
             <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
             <pre class="skew" data-obfuscation-option="jsObfuscateExpressions">@neverinline
 def add(a int, b int) int { return a + b }
@@ -3231,19 +3228,17 @@ def main {
             <p>Before:</p>
             <pre class="js">const result = (left() + right()) | 0;</pre>
             <p>After (illustrative):</p>
-            <pre class="js">const a = left(), b = right();
-const result = ((a ^ b) + ((a &amp; b) &lt;&lt; 1)) | 0;</pre>
-            <p>This is one addition identity among the generated forms. Both operands run once and the result retains signed 32-bit behavior.</p>
+            <pre class="js">let a, b;
+const result = (a = left(), b = right(),
+  ((a ^ b) + 2 * (a &amp; b)) | 0);</pre>
+            <p>The identity is emitted inline at the operation site, with real mangled temporaries declared in its enclosing function. Operands run once. Up to eight operations are selected per function or shared dispatcher. Non-integer propagation guards are omitted here for clarity.</p>
           </div>
         </li>
 
         <li class="expandable">
           <button class="expand">Function tables and multiplexing</button>
           <div class="reveal">
-            <p>
-              Interleaves basic blocks from eligible private global functions in one shuffled dispatcher, sharing argument and local registers and constant storage. Computed table calls select entry states with predicates that constrain every selector bit. Adapters preserve callback identity and arity. Recursion and escaping closures retain independent activation frames.
-              Enable this pass with <code>--js-obfuscate-calls</code> or <code>jsObfuscateCalls: true</code> in the JavaScript API.
-            </p>
+            <p>Selects about one quarter of eligible private global functions, with a minimum of two when available, for groups of two to four members. Interleaves their basic blocks in shuffled dispatchers with shared registers and constants. Other functions keep direct calls. Singleton candidates stay ordinary. Selector checks constrain every bit; callbacks retain identity and arity. Enable with <code>--js-obfuscate-calls</code> or <code>jsObfuscateCalls: true</code>.</p>
             <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
             <pre class="skew" data-obfuscation-option="jsObfuscateCalls">@neverinline
 def up(n int) int {
@@ -3286,10 +3281,7 @@ const result = tableCall(b, seed1, seed2, upSelector, [4]);</pre>
         <li class="expandable">
           <button class="expand">String encoding</button>
           <div class="reveal">
-            <p>
-              Encodes nonempty string expressions, ordinary object keys, dotted properties, and imported property paths in a shared seeded pool. Repeated property names decode into local constant storage once per activation. The character constructor is captured at startup. Declaration names, root host bindings, and special dynamic <code>__proto__</code> literal syntax can remain visible. Anyone with the output can recover the strings.
-              Enable this pass with <code>--js-obfuscate-strings</code> or <code>jsObfuscateStrings: true</code> in the JavaScript API.
-            </p>
+            <p>Stores byte-encoded strings in a compact Base64URL pool using small seeds. UTF-16 code units use variable-length byte packing, preserving Unicode and lone surrogates. Decrypted strings are cached by pool offset across activations. Captures the character constructor at startup and encodes ordinary keys, properties, and imported paths. Plaintext is recoverable and retained in the private cache after first use. Enable with <code>--js-obfuscate-strings</code> or <code>jsObfuscateStrings: true</code>.</p>
             <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
             <pre class="skew" data-obfuscation-option="jsObfuscateStrings">
 @entry
@@ -3301,9 +3293,10 @@ def main {
             <p>Before:</p>
             <pre class="js">return item.message + "Hello";</pre>
             <p>After (illustrative):</p>
-            <pre class="js">const a = decode(pool, propertyOffset, 7, propertySeed);
-return item[a] + decode(pool, textOffset, 5, textSeed);</pre>
-            <p>decode represents the emitted seeded feedback decoder: each UTF-16 unit is XORed with an evolving key that also incorporates the decoded unit. The pool holds encoded numbers for both "message" and "Hello". Helpers and pool setup are omitted.</p>
+            <pre class="js">// A cache hit returns immediately, including across activations.
+const a = decode(propertyOffset, 7, propertySeed);
+return item[a] + decode(textOffset, 5, textSeed);</pre>
+            <p>decode checks a private module-wide cache before calling the cold byte decoder. The pool is a compact Base64URL string, not a decimal integer array. Payload bytes and feedback keys are at most 255. Variable-length packing preserves every UTF-16 code unit. Each unique value is decoded once; repeated calls return cached plaintext. Pool setup and helper implementations are omitted.</p>
           </div>
         </li>
 
@@ -3350,25 +3343,31 @@ for (;;) switch (s ^ t) {
         <li class="expandable">
           <button class="expand">Import binding</button>
           <div class="reveal">
-            <p>
-              Captures imported functions and concrete prototype methods with their receivers at startup. Imports must already exist when the script loads; later replacements and instance overrides do not affect captured calls. Captured accessors run on the actual receiver before argument evaluation. Generic calls and renamed host paths follow the same rules. Direct <code>eval</code> keeps its lexical semantics.
-              Enable this pass with <code>--js-bind-imports</code> or <code>jsBindImports: true</code> in the JavaScript API.
-            </p>
+            <p>Captures imported functions and known imported object methods with their actual receivers at startup. Distinct imported objects get distinct captures. Real constructors provide prototype methods; imported types need not have runtime constructors. Structural type-only methods resolve on the actual receiver when no capture source exists. Known-object getters run once at startup; getters for unknown instance receivers run before arguments. Native construction is preserved. Enable with <code>--js-bind-imports</code> or <code>jsBindImports: true</code>.</p>
             <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
-            <pre class="skew" data-obfuscation-option="jsBindImports">
+            <pre class="skew" data-obfuscation-option="jsBindImports">@import
+class Console {
+  def log(message string)
+}
+
+@import
+var console Console
+
 @entry
 def main {
-  dynamic.console.log(Math.max(3, 7))
+  console.log("Captured console receiver")
 }
 </pre>
             <p>Before:</p>
-            <pre class="js">const result = Math.max(left(), right());</pre>
+            <pre class="js">console.log(message());</pre>
             <p>After (illustrative):</p>
-            <pre class="js">// Captured while the script loads:
-const a = Math, b = a.max;
-// Later, using the captured native invocation primitive:
-const result = invoke(b, a, [left(), right()]);</pre>
-            <p>invoke stands for the captured receiver-preserving invocation helper. Replacing Math.max after startup no longer changes this call. Accessors and direct eval require their special handling described above.</p>
+            <pre class="js">// Capture the native bind intrinsic:
+const bind = Function.prototype.call.bind(Function.prototype.bind);
+// Capture the receiver and member while the script loads:
+const a = console, b = a.log, c = bind(b, a);
+// Later:
+c(message());</pre>
+            <p>This typed singleton import captures console itself, its log member, and a native bound function in mangled temporaries. bind denotes the captured native bind intrinsic; the member’s own bind property cannot intercept it. No capture helper or import table is emitted for known receivers, and their getters run once at startup. No global Console constructor or console.prototype is needed. Unknown instance receivers retain an adapter for prototype capture or structural lookup, with getters evaluated before arguments.</p>
           </div>
         </li>
 
@@ -3413,7 +3412,7 @@ return a / 2;</pre>
         <li class="expandable">
           <button class="expand">Stateful value iterators</button>
           <div class="reveal">
-            <p>Promotes eligible immutable locals, arguments, and upvalue reads into private finite sequential readers. Each zero-argument call returns the next runtime value, including object references and scalar values. An extra call consumes a value and shifts subsequent reads; there are no read indexes, tickets, or out-of-order exceptions. Source arrays and generated lookup tables keep ordinary indexing. Each function or closure invocation gets its own reader. Reassigned bindings and bindings read in loops, branches, handlers, or conditional expression arms are conservatively excluded. Direct eval disables promotion. Readers expire one second after creation, including time between calls, using a captured monotonic clock or Date.now fallback. Exhaustion, expiry, or invalid elapsed time permanently makes that reader return null. Long application work can therefore expire it. Private storage uses ES2015 null-prototype object literals. Enable with <code>--js-stateful-values</code> or <code>jsStatefulValues: true</code>.</p>
+            <p>Promotes values in about one quarter of eligible functions, excluding constructors. Each selected reader covers at most four immutable bindings and at least three reads. Calls consume the next runtime value; extra calls shift the sequence. Source arrays and generated tables keep ordinary indexing. Exhaustion or expiry returns null. Only small bodies are selected, and the sequence finishes before a call or loop can perform unbounded work. Each activation owns its reader. Reassigned or conditionally read bindings are excluded. Readers expire one second after creation, including time between calls, and then return null permanently. Enable with <code>--js-stateful-values</code> or <code>jsStatefulValues: true</code>.</p>
             <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
             <pre class="skew" data-obfuscation-option="jsStatefulValues">@neverinline
 def collect(root dynamic) int {
@@ -3449,10 +3448,7 @@ return a().value + a().value + a();</pre>
         <li class="expandable">
           <button class="expand">Object integrity tags</button>
           <div class="reveal">
-            <p>
-              Marks eligible private objects and arrays with non-enumerable symbol properties and tracks identity in a private <code>WeakMap</code>. Copying the tag descriptor does not register a clone. A failure latches silently, then progressively substitutes corrupted private values and references after a randomized number of protected checks. Normal application operations fail downstream; the identity guard emits no explicit integrity exception. Restoring the original object does not reset the latch. This does not authenticate contents or distinguish two registered objects. Requires <code>Symbol</code> and <code>WeakMap</code>.
-              Enable this pass with <code>--js-integrity-tags</code> or <code>jsIntegrityTags: true</code> in the JavaScript API.
-            </p>
+            <p>Selects about one quarter of eligible private types and stable literal bindings for non-enumerable Symbol tags and private WeakMap identity tracking. All instances of a selected type are registered. Generated constant, function, import, string-pool, and cache tables are not tagged wholesale. Identity failure still latches silently and causes delayed corruption. Sampling reduces coverage; it does not weaken validation of selected objects. Enable with <code>--js-integrity-tags</code> or <code>jsIntegrityTags: true</code>.</p>
             <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
             <pre class="skew" data-obfuscation-option="jsIntegrityTags">class Item { var value int }
 
