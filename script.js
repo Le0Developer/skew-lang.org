@@ -698,9 +698,13 @@
       element.innerHTML = tokenizeToHTML(skewTokenizer, text);
 
       if (!element.dataset.noload && !isMobile) {
-        var div = document.createElement('div');
+        var div = document.createElement('button');
+        div.type = 'button';
         div.onclick = function() {
           if (!isLiveEditorOpen) toggleLiveEditor();
+          if (element.dataset.obfuscationOption) {
+            configureExampleOptions(element.dataset.obfuscationOption);
+          }
           loadCode(text);
         };
         div.className = 'button';
@@ -759,6 +763,7 @@
   }
 
   var compilerOptions = {};
+  var configureExampleOptions;
 
   function renderCompilerOptions() {
     var container = document.querySelector('#compiler-options');
@@ -837,6 +842,13 @@
       }
       refresh();
       update();
+    };
+    configureExampleOptions = function(option) {
+      selected = {};
+      selected[option] = true;
+      language.value = 'js';
+      release.checked = option === 'noGlobalizeFunctions';
+      refresh();
     };
     document.querySelector('#reset-options').onclick = function() {
       selected = {};

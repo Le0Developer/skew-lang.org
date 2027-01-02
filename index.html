@@ -2937,6 +2937,8 @@ def test {
 
       <p>These before-and-after JavaScript illustrations isolate each transformation. Names, keys, slots, and state labels vary between builds. Helper implementations, null guards, and unrelated output are omitted where noted; the snippets are explanatory, not exact compiler output. Combined passes also transform one another's output.</p>
 
+      <p>Generated CFF labels use a compact power-of-two domain, starting at 256 and growing with the number of live and decoy states. Masks and transition increments use byte-sized values. Multiplex selectors likewise use a domain sized to the function count; call seeds, reader XOR keys, and opaque-predicate salts use small integers. These are obfuscation parameters, not cryptographic keys. String-pool encoding retains 16-bit code units to preserve Unicode.</p>
+
       <ul class="obfuscation-methods">
         <li class="expandable">
           <button class="expand">Enum value encoding</button>
@@ -2946,6 +2948,18 @@ def test {
               The compiler adjusts casts, comparisons, and indexing so they still behave as if the original values were used.
               Enable this pass with <code>--encode-enum-values</code> or <code>encodeEnumValues: true</code> in the JavaScript API.
             </p>
+            <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
+            <pre class="skew" data-obfuscation-option="encodeEnumValues">enum Kind { OPEN
+  CLOSED
+  WAITING }
+
+@entry
+def main {
+  var kind = Kind.CLOSED
+  dynamic.console.log(kind == .CLOSED)
+  dynamic.console.log(kind as int)
+}
+</pre>
             <p>Before:</p>
             <pre class="js">const Kind = { OPEN: 0, CLOSED: 1 };
 return kind === Kind.CLOSED;</pre>
@@ -2964,6 +2978,19 @@ return kind === Kind.CLOSED;</pre>
               References to the original object still refer to the same object.
               Enable this pass with <code>--split-objects</code> or <code>splitObjects: true</code> in the JavaScript API.
             </p>
+            <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
+            <pre class="skew" data-obfuscation-option="splitObjects">class Item { var x int
+  var y int }
+
+@entry
+def main {
+  var item = Item.new(3, 7)
+  var alias = item
+  alias.x += item.y
+  dynamic.console.log(item.x)
+  dynamic.console.log(alias == item)
+}
+</pre>
             <p>Before:</p>
             <pre class="js">const item = { x: 3, y: 7 };
 const alias = item;
@@ -2984,6 +3011,16 @@ alias.a.x += item.b.y;</pre>
               The compiler picks the encoding at random and inserts the code to read and write it where the field is used.
               Enable this pass with <code>--encode-booleans</code> or <code>encodeBooleans: true</code> in the JavaScript API.
             </p>
+            <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
+            <pre class="skew" data-obfuscation-option="encodeBooleans">class Item { var ready bool }
+
+@entry
+def main {
+  var item = Item.new(false)
+  item.ready = true
+  dynamic.console.log(item.ready)
+}
+</pre>
             <p>Before:</p>
             <pre class="js">item.ready = condition;
 if (item.ready) work();</pre>
@@ -3003,6 +3040,15 @@ if (item.ready === 193) work();</pre>
               In JavaScript this adds an array allocation each time a transformed function returns.
               Enable this pass with <code>--obfuscate-return-values</code> or <code>obfuscateReturnValues: true</code> in the JavaScript API.
             </p>
+            <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
+            <pre class="skew" data-obfuscation-option="obfuscateReturnValues">@neverinline
+def step(n int) int { return n + 1 }
+
+@entry
+def main {
+  dynamic.console.log(step(4))
+}
+</pre>
             <p>Before:</p>
             <pre class="js">function step(n) { return n + 1; }
 const result = step(4);</pre>
@@ -3021,6 +3067,18 @@ const result = step(4)[1];</pre>
               Flags and imported or exported enums keep their declaration order.
               Enable this pass with <code>--shuffle-enum-order</code> or <code>shuffleEnumOrder: true</code> in the JavaScript API.
             </p>
+            <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
+            <pre class="skew" data-obfuscation-option="shuffleEnumOrder">enum Kind { OPEN
+  CLOSED
+  WAITING }
+
+@entry
+def main {
+  dynamic.console.log(Kind.OPEN as int)
+  dynamic.console.log(Kind.CLOSED as int)
+  dynamic.console.log(Kind.WAITING as int)
+}
+</pre>
             <p>Before:</p>
             <pre class="js">const Kind = { OPEN: 0, CLOSED: 1, WAITING: 2 };</pre>
             <p>After (illustrative):</p>
@@ -3037,6 +3095,17 @@ const result = step(4)[1];</pre>
               Arrow functions keep their original parameter order.
               Enable this pass with <code>--shuffle-argument-order</code> or <code>shuffleArgumentOrder: true</code> in the JavaScript API.
             </p>
+            <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
+            <pre class="skew" data-obfuscation-option="shuffleArgumentOrder">@neverinline
+def score(width int, height int) int {
+  return width * 10 + height
+}
+
+@entry
+def main {
+  dynamic.console.log(score(3, 7))
+}
+</pre>
             <p>Before:</p>
             <pre class="js">function score(width, height) {
   return width * 10 + height;
@@ -3059,6 +3128,17 @@ const result = score(7, 3);</pre>
               The generated code accesses the fields using short, reusable property names or numeric indexes.
               Enable this pass with <code>--scramble-object-layout</code> or <code>scrambleObjectLayout: true</code> in the JavaScript API.
             </p>
+            <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
+            <pre class="skew" data-obfuscation-option="scrambleObjectLayout">class Item { var x int
+  var y int
+  var count int }
+
+@entry
+def main {
+  var item = Item.new(3, 7, 2)
+  dynamic.console.log(item.x + item.count)
+}
+</pre>
             <p>Before:</p>
             <pre class="js">const item = { x: 3, y: 7, count: 2 };
 const result = item.x + item.count;</pre>
@@ -3077,6 +3157,16 @@ const result = item.a[1] + item.a[0];</pre>
               The compiler inserts the code to encode and decode the value where the field is written or read.
               Enable this pass with <code>--encode-integers</code> or <code>encodeIntegers: true</code> in the JavaScript API.
             </p>
+            <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
+            <pre class="skew" data-obfuscation-option="encodeIntegers">class Item { var count int }
+
+@entry
+def main {
+  var item = Item.new(0)
+  item.count = 42
+  dynamic.console.log(item.count)
+}
+</pre>
             <p>Before:</p>
             <pre class="js">item.count = n;
 return item.count;</pre>
@@ -3096,6 +3186,18 @@ return a == null ? a : a ^ 173;</pre>
               The compiler applies the same calling convention to related interface methods and overrides so dispatch still works.
               Enable this pass with <code>--obfuscate-virtual-methods</code> or <code>obfuscateVirtualMethods: true</code> in the JavaScript API.
             </p>
+            <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
+            <pre class="skew" data-obfuscation-option="obfuscateVirtualMethods">class Counter { def value(n int) int { return n + 1 } }
+class Derived : Counter {
+  over value(n int) int { return n + 2 }
+}
+
+@entry
+def main {
+  var counter Counter = Derived.new
+  dynamic.console.log(counter.value(4))
+}
+</pre>
             <p>Before:</p>
             <pre class="js">class Counter {
   value(n) { return n + 1; }
@@ -3117,6 +3219,15 @@ const result = counter.value(4, 912, 36) ^ 173;</pre>
               Rewrites eligible 32-bit arithmetic and bitwise operations using mixed Boolean arithmetic. Addition, subtraction, AND, OR, and XOR choose among nine form combinations; multiplication retains 32-bit results. Operands are evaluated once. Repeated literals use function-local constant storage.
               Enable this pass with <code>--js-obfuscate-expressions</code> or <code>jsObfuscateExpressions: true</code> in the JavaScript API.
             </p>
+            <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
+            <pre class="skew" data-obfuscation-option="jsObfuscateExpressions">@neverinline
+def add(a int, b int) int { return a + b }
+
+@entry
+def main {
+  dynamic.console.log(add(19, 23))
+}
+</pre>
             <p>Before:</p>
             <pre class="js">const result = (left() + right()) | 0;</pre>
             <p>After (illustrative):</p>
@@ -3133,6 +3244,24 @@ const result = ((a ^ b) + ((a &amp; b) &lt;&lt; 1)) | 0;</pre>
               Interleaves basic blocks from eligible private global functions in one shuffled dispatcher, sharing argument and local registers and constant storage. Computed table calls select entry states with predicates that constrain every selector bit. Adapters preserve callback identity and arity. Recursion and escaping closures retain independent activation frames.
               Enable this pass with <code>--js-obfuscate-calls</code> or <code>jsObfuscateCalls: true</code> in the JavaScript API.
             </p>
+            <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
+            <pre class="skew" data-obfuscation-option="jsObfuscateCalls">@neverinline
+def up(n int) int {
+  var x = n + 1
+  return x * 2
+}
+@neverinline
+def down(n int) int {
+  var x = n - 1
+  return x * 3
+}
+
+@entry
+def main {
+  dynamic.console.log(up(4))
+  dynamic.console.log(down(4))
+}
+</pre>
             <p>Before:</p>
             <pre class="js">function up(n) { const x = n + 1; return x * 2; }
 function down(n) { const x = n - 1; return x * 3; }
@@ -3161,6 +3290,14 @@ const result = tableCall(b, seed1, seed2, upSelector, [4]);</pre>
               Encodes nonempty string expressions, ordinary object keys, dotted properties, and imported property paths in a shared seeded pool. Repeated property names decode into local constant storage once per activation. The character constructor is captured at startup. Declaration names, root host bindings, and special dynamic <code>__proto__</code> literal syntax can remain visible. Anyone with the output can recover the strings.
               Enable this pass with <code>--js-obfuscate-strings</code> or <code>jsObfuscateStrings: true</code> in the JavaScript API.
             </p>
+            <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
+            <pre class="skew" data-obfuscation-option="jsObfuscateStrings">
+@entry
+def main {
+  var item dynamic = {"message": "Hello"}
+  dynamic.console.log(item.message + " world")
+}
+</pre>
             <p>Before:</p>
             <pre class="js">return item.message + "Hello";</pre>
             <p>After (illustrative):</p>
@@ -3177,6 +3314,20 @@ return item[a] + decode(pool, textOffset, 5, textSeed);</pre>
               Shuffles statements, branches, and nested loops into a state machine. Two local state shares change on each transition; edges encode differences from the current state. Exception handlers, switches, and loops whose jumps depend on them retain native structure. Multiplexed groups use a common dispatcher even when this standalone pass is disabled.
               Enable this pass with <code>--js-flatten-control-flow</code> or <code>jsFlattenControlFlow: true</code> in the JavaScript API.
             </p>
+            <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
+            <pre class="skew" data-obfuscation-option="jsFlattenControlFlow">@neverinline
+def calculate(condition bool) double {
+  var a = 5
+  if condition { a += 7 }
+  return (a as double) / 2
+}
+
+@entry
+def main {
+  dynamic.console.log(calculate(true))
+  dynamic.console.log(calculate(false))
+}
+</pre>
             <p>Before:</p>
             <pre class="js">let a = 5;
 if (condition) a += 7;
@@ -3203,6 +3354,13 @@ for (;;) switch (s ^ t) {
               Captures imported functions and concrete prototype methods with their receivers at startup. Imports must already exist when the script loads; later replacements and instance overrides do not affect captured calls. Captured accessors run on the actual receiver before argument evaluation. Generic calls and renamed host paths follow the same rules. Direct <code>eval</code> keeps its lexical semantics.
               Enable this pass with <code>--js-bind-imports</code> or <code>jsBindImports: true</code> in the JavaScript API.
             </p>
+            <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
+            <pre class="skew" data-obfuscation-option="jsBindImports">
+@entry
+def main {
+  dynamic.console.log(Math.max(3, 7))
+}
+</pre>
             <p>Before:</p>
             <pre class="js">const result = Math.max(left(), right());</pre>
             <p>After (illustrative):</p>
@@ -3221,6 +3379,20 @@ const result = invoke(b, a, [left(), right()]);</pre>
               Samples real statement runs, preferring branch bodies, and places multiple decoys among live statements or behind guarded dispatcher edges. Multiplexed members can share samples. Six predicate families use paired runtime witnesses from live constant storage. Variations include always-true wrappers, false writes, guarded repairs of mutable local integer literals, and short-circuit conditions. Repairs cache the real value before writing junk; source conditions execute once, and dead copies put the false predicate first. Unsafe jumps, lambdas, and <code>super</code> are excluded from samples.
               Enable this pass with <code>--js-inject-dead-code</code> or <code>jsInjectDeadCode: true</code> in the JavaScript API.
             </p>
+            <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
+            <pre class="skew" data-obfuscation-option="jsInjectDeadCode">@neverinline
+def calculate(condition bool) int {
+  var a = 5
+  if condition { a += 7 }
+  return a / 2
+}
+
+@entry
+def main {
+  dynamic.console.log(calculate(true))
+  dynamic.console.log(calculate(false))
+}
+</pre>
             <p>Before:</p>
             <pre class="js">let a = 5;
 if (condition()) a += 7;
@@ -3241,19 +3413,36 @@ return a / 2;</pre>
         <li class="expandable">
           <button class="expand">Stateful value iterators</button>
           <div class="reveal">
-            <p>
-              Protects constants and enabled function, multiplex, and import tables with private random-access readers. Each read changes physical storage and inverse maps. Tickets reject replay and out-of-order reads without 32-bit wrapping. Null-prototype storage resists inherited numeric accessors. A captured monotonic clock, or <code>Date.now</code> fallback, times each lookup: invalid tickets, selectors, or elapsed times permanently invalidate that reader. Pauses between reads do not expire it, and there is no plaintext fallback. Requires ES2015 object-literal prototype semantics.
-              Enable this pass with <code>--js-stateful-values</code> or <code>jsStatefulValues: true</code> in the JavaScript API.
-            </p>
+            <p>Promotes eligible immutable locals, arguments, and upvalue reads into private finite sequential readers. Each zero-argument call returns the next runtime value, including object references and scalar values. An extra call consumes a value and shifts subsequent reads; there are no read indexes, tickets, or out-of-order exceptions. Source arrays and generated lookup tables keep ordinary indexing. Each function or closure invocation gets its own reader. Reassigned bindings and bindings read in loops, branches, handlers, or conditional expression arms are conservatively excluded. Direct eval disables promotion. Readers expire one second after creation, including time between calls, using a captured monotonic clock or Date.now fallback. Exhaustion, expiry, or invalid elapsed time permanently makes that reader return null. Long application work can therefore expire it. Private storage uses ES2015 null-prototype object literals. Enable with <code>--js-stateful-values</code> or <code>jsStatefulValues: true</code>.</p>
+            <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
+            <pre class="skew" data-obfuscation-option="jsStatefulValues">@neverinline
+def collect(root dynamic) int {
+  var context = root
+  var body = context.body
+  var count = 123
+  return context.value + body.value + count
+}
+
+@entry
+def main {
+  var root dynamic = {"value": 7, "body": {"value": 11}}
+  dynamic.console.log(collect(root))
+}
+</pre>
             <p>Before:</p>
-            <pre class="js">const values = [7, 11];
-const result = values[1] + values[0];</pre>
+            <pre class="js">const context = root;
+const body = context.body;
+const count = 123;
+return context.value + body.value + count;</pre>
             <p>After (illustrative):</p>
-            <pre class="js">const a = makeReader([7, 11], 83);
-let b = 0;
-const result = a(1 ^ 83 ^ 29, 29, ++b)
-             + a(0 ^ 83 ^ 47, 47, ++b);</pre>
-            <p>makeReader represents the emitted private reader. Each call decodes the logical slot from two shares and its key, swaps physical storage, and advances a nonwrapping ticket. Replaying a ticket invalidates the reader. Slots remain randomly accessible; reads need not follow index order.</p>
+            <pre class="js">// Logical read order: root, context, context, body, count.
+const a = makeReader(/* encoded schedule and private storage */);
+a(0, root);       // register the argument for this activation
+a(1, a());       // initialize context at its declaration point
+a(2, a().body);  // initialize body at its declaration point
+a(3, 123);       // initialize count at its declaration point
+return a().value + a().value + a();</pre>
+            <p>makeReader stands for the emitted helper; its encoded schedule and slot keys are omitted for clarity. Calls with setup arguments register initializer results in private storage. Every live read is a zero-argument call: it advances a cursor without choosing or validating an index. The original context, body, and count bindings are removed. A closure samples eligible immutable upvalues into a fresh reader on each invocation, rather than sharing a cursor across calls.</p>
           </div>
         </li>
 
@@ -3264,6 +3453,16 @@ const result = a(1 ^ 83 ^ 29, 29, ++b)
               Marks eligible private objects and arrays with non-enumerable symbol properties and tracks identity in a private <code>WeakMap</code>. Copying the tag descriptor does not register a clone. A failure latches silently, then progressively substitutes corrupted private values and references after a randomized number of protected checks. Normal application operations fail downstream; the identity guard emits no explicit integrity exception. Restoring the original object does not reset the latch. This does not authenticate contents or distinguish two registered objects. Requires <code>Symbol</code> and <code>WeakMap</code>.
               Enable this pass with <code>--js-integrity-tags</code> or <code>jsIntegrityTags: true</code> in the JavaScript API.
             </p>
+            <p>Try this Skew example. Load enables this option and selects JavaScript output in debug mode.</p>
+            <pre class="skew" data-obfuscation-option="jsIntegrityTags">class Item { var value int }
+
+@entry
+def main {
+  var item = Item.new(7)
+  item.value++
+  dynamic.console.log(item.value)
+}
+</pre>
             <p>Before:</p>
             <pre class="js">const item = { value: 7 };
 return item.value;</pre>
@@ -3274,21 +3473,23 @@ return a(item).value;           // check identity before access</pre>
           </div>
         </li>
         <li class="expandable">
-          <button class="expand">Comment stripping</button>
-          <div class="reveal">
-            <p>Removes explanatory output comments. Enable with <code>--js-strip-comments</code> or <code>jsStripComments: true</code>; included in <code>--obfuscate</code>.</p>
-            <p>Before:</p>
-            <pre class="js">// Explain the application algorithm.
-function step(n) { return n + 1; }</pre>
-            <p>After (illustrative):</p>
-            <pre class="js">function step(n) { return n + 1; }</pre>
-            <p>Explanatory comments disappear independently of whitespace minification. With emitComments enabled, #@ annotation comments such as license notices remain.</p>
-          </div>
-        </li>
-        <li class="expandable">
           <button class="expand">Preserving instance methods</button>
           <div class="reveal">
             <p>Vetoes optional method globalization. Enable with <code>--no-globalize-functions</code> or <code>noGlobalizeFunctions: true</code>; this is opt-in even under <code>--obfuscate</code>.</p>
+            <p>Try this Skew example. Load enables this option and selects JavaScript output in release mode.</p>
+            <pre class="skew" data-obfuscation-option="noGlobalizeFunctions">class Counter {
+  var value int
+  @neverinline
+  def advance(n int) int { value += n
+    return value }
+}
+
+@entry
+def main {
+  var counter = Counter.new(7)
+  dynamic.console.log(counter.advance(3))
+}
+</pre>
             <p>Before:</p>
             <pre class="js">// Default release lowering:
 function advance(self, n) {
@@ -3310,10 +3511,7 @@ const result = counter.advance(3);</pre>
         Injected helpers, parameters, and locals use compiler temporary symbols and mangled names, even with <code>jsMangle: false</code>.
         Their name assignments vary between emissions and reserve source bindings and implicit host references.
       </p>
-      <p>
-        <code>--js-strip-comments</code> (<code>jsStripComments</code> in the API) removes explanatory comments and is enabled by <code>--obfuscate</code>.
-        <code>--emit-comments</code> retains <code>#@</code> annotation comments, such as license notices.
-      </p>
+      <p>Minified output, enabled by release mode, removes explanatory comments. <code>--emit-comments</code> retains <code>#@</code> annotation comments, such as license notices.</p>
       <p>
         To preserve ordinary instance-method calls in release output, enable <code>--no-globalize-functions</code>
         or <code>noGlobalizeFunctions: true</code>. This veto is opt-in even under <code>--obfuscate</code>, and overrides release settings and optional globalization for <code>@alwaysinline</code>.
@@ -3396,9 +3594,8 @@ const result = counter.advance(3);</pre>
                 <label title="--js-flatten-control-flow" data-js><input type="checkbox" name="jsFlattenControlFlow"> Flatten control flow</label>
                 <label title="--js-bind-imports" data-js><input type="checkbox" name="jsBindImports"> Bind imports at startup</label>
                 <label title="--js-inject-dead-code" data-js><input type="checkbox" name="jsInjectDeadCode"> Inject dead code</label>
-                <label title="--js-stateful-values" data-js><input type="checkbox" name="jsStatefulValues"> Protect value tables</label>
+                <label title="--js-stateful-values" data-js><input type="checkbox" name="jsStatefulValues"> Promote values to readers</label>
                 <label title="--js-integrity-tags" data-js><input type="checkbox" name="jsIntegrityTags"> Check integrity tags</label>
-                <label title="--js-strip-comments" data-js><input type="checkbox" name="jsStripComments"> Strip comments</label>
               </div>
             </fieldset>
           </div>
