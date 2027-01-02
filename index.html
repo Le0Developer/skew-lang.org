@@ -2919,7 +2919,7 @@ def test {
         </li>
       </ul>
 
-      <h3>Obfuscation and JavaScript Output Options</h3>
+      <h3 id="obfuscation">Obfuscation and JavaScript Output Options</h3>
       <p>
         Use <code>--obfuscate</code> or <code>obfuscate: true</code> in the JavaScript API to enable all applicable passes in debug or release builds.
         You can also enable individual passes. Options beginning with <code>--js-</code> apply only to JavaScript output.
@@ -2928,11 +2928,14 @@ def test {
         An explicit <code>false</code> overrides the global setting in either order.
         For example, if your application loads imports after startup, use <code>--obfuscate --js-bind-imports=false</code>
         or pass <code>{ obfuscate: true, jsBindImports: false }</code> to the compiler.
-        Obfuscation can increase output size, memory use, and execution time.
+        Obfuscation can increase output size, memory use, and execution time. These passes complicate static inspection and tracing, but do not make client-side data secret.
+        Async Promise wrapping and custom VM execution are not implemented. Source maps can expose original source and names.
       </p>
       <p>
         Either click an entry below to expand it or <a href="javascript:toggleSection('obfuscation-methods')">expand all entries</a> in this section to read them all at once.
       </p>
+
+      <p>These before-and-after JavaScript illustrations isolate each transformation. Names, keys, slots, and state labels vary between builds. Helper implementations, null guards, and unrelated output are omitted where noted; the snippets are explanatory, not exact compiler output. Combined passes also transform one another's output.</p>
 
       <ul class="obfuscation-methods">
         <li class="expandable">
@@ -2943,6 +2946,13 @@ def test {
               The compiler adjusts casts, comparisons, and indexing so they still behave as if the original values were used.
               Enable this pass with <code>--encode-enum-values</code> or <code>encodeEnumValues: true</code> in the JavaScript API.
             </p>
+            <p>Before:</p>
+            <pre class="js">const Kind = { OPEN: 0, CLOSED: 1 };
+return kind === Kind.CLOSED;</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">const Kind = { OPEN: 83, CLOSED: 201 };
+return kind === Kind.CLOSED;</pre>
+            <p>Internal enum values change. Casts between integers and the enum also use forward and inverse permutation tables; a cast of CLOSED back to int still gives 1.</p>
           </div>
         </li>
 
@@ -2954,6 +2964,15 @@ def test {
               References to the original object still refer to the same object.
               Enable this pass with <code>--split-objects</code> or <code>splitObjects: true</code> in the JavaScript API.
             </p>
+            <p>Before:</p>
+            <pre class="js">const item = { x: 3, y: 7 };
+const alias = item;
+alias.x += item.y;</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">const item = { a: { x: 3 }, b: { y: 7 } };
+const alias = item;
+alias.a.x += item.b.y;</pre>
+            <p>The original object keeps its identity while field storage moves into eagerly allocated records. Actual slot names and field placement vary.</p>
           </div>
         </li>
 
@@ -2961,10 +2980,17 @@ def test {
           <button class="expand">Boolean encoding</button>
           <div class="reveal">
             <p>
-              Stores internal boolean fields as pairs of integers.
+              Stores each internal boolean field as one of two randomly chosen integer codes.
               The compiler picks the encoding at random and inserts the code to read and write it where the field is used.
               Enable this pass with <code>--encode-booleans</code> or <code>encodeBooleans: true</code> in the JavaScript API.
             </p>
+            <p>Before:</p>
+            <pre class="js">item.ready = condition;
+if (item.ready) work();</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">item.ready = condition ? 193 : 37;
+if (item.ready === 193) work();</pre>
+            <p>One integer field uses two chosen codes, here 193 for true and 37 for false. JavaScript reads and writes also preserve null and undefined; those guards are omitted here.</p>
           </div>
         </li>
 
@@ -2977,6 +3003,13 @@ def test {
               In JavaScript this adds an array allocation each time a transformed function returns.
               Enable this pass with <code>--obfuscate-return-values</code> or <code>obfuscateReturnValues: true</code> in the JavaScript API.
             </p>
+            <p>Before:</p>
+            <pre class="js">function step(n) { return n + 1; }
+const result = step(4);</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">function step(n) { return [n, n + 1, 23]; }
+const result = step(4)[1];</pre>
+            <p>The caller extracts the chosen result slot; other slots carry decoys. Exported functions keep their public return convention.</p>
           </div>
         </li>
 
@@ -2988,6 +3021,11 @@ def test {
               Flags and imported or exported enums keep their declaration order.
               Enable this pass with <code>--shuffle-enum-order</code> or <code>shuffleEnumOrder: true</code> in the JavaScript API.
             </p>
+            <p>Before:</p>
+            <pre class="js">const Kind = { OPEN: 0, CLOSED: 1, WAITING: 2 };</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">const Kind = { WAITING: 2, OPEN: 0, CLOSED: 1 };</pre>
+            <p>Declaration order changes while each numeric value stays the same. This is separate from enum value encoding.</p>
           </div>
         </li>
 
@@ -2999,6 +3037,17 @@ def test {
               Arrow functions keep their original parameter order.
               Enable this pass with <code>--shuffle-argument-order</code> or <code>shuffleArgumentOrder: true</code> in the JavaScript API.
             </p>
+            <p>Before:</p>
+            <pre class="js">function score(width, height) {
+  return width * 10 + height;
+}
+const result = score(3, 7);</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">function score(height, width) {
+  return width * 10 + height;
+}
+const result = score(7, 3);</pre>
+            <p>Definitions and calls share the same permutation. If arguments have side effects, their original evaluation order is preserved using temporaries.</p>
           </div>
         </li>
 
@@ -3010,6 +3059,13 @@ def test {
               The generated code accesses the fields using short, reusable property names or numeric indexes.
               Enable this pass with <code>--scramble-object-layout</code> or <code>scrambleObjectLayout: true</code> in the JavaScript API.
             </p>
+            <p>Before:</p>
+            <pre class="js">const item = { x: 3, y: 7, count: 2 };
+const result = item.x + item.count;</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">const item = { a: [2, 3], b: { a: 7 } };
+const result = item.a[1] + item.a[0];</pre>
+            <p>Fields are redistributed into storage records, arrays, or numeric-keyed objects, with reusable short names. The storage shape and field permutation vary.</p>
           </div>
         </li>
 
@@ -3021,6 +3077,14 @@ def test {
               The compiler inserts the code to encode and decode the value where the field is written or read.
               Enable this pass with <code>--encode-integers</code> or <code>encodeIntegers: true</code> in the JavaScript API.
             </p>
+            <p>Before:</p>
+            <pre class="js">item.count = n;
+return item.count;</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">item.count = n ^ 173;
+const a = item.count;
+return a == null ? a : a ^ 173;</pre>
+            <p>The physical field holds an XOR-encoded value. Reads decode it; compound updates decode, update, and encode again while evaluating the receiver once.</p>
           </div>
         </li>
 
@@ -3032,6 +3096,17 @@ def test {
               The compiler applies the same calling convention to related interface methods and overrides so dispatch still works.
               Enable this pass with <code>--obfuscate-virtual-methods</code> or <code>obfuscateVirtualMethods: true</code> in the JavaScript API.
             </p>
+            <p>Before:</p>
+            <pre class="js">class Counter {
+  value(n) { return n + 1; }
+}
+const result = counter.value(4);</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">class Counter {
+  value(n, a, b) { return (n + 1) ^ 173; }
+}
+const result = counter.value(4, 912, 36) ^ 173;</pre>
+            <p>Related implementations and interface declarations use the same extra argument count and return encoding. Null and undefined guards are omitted from this illustration.</p>
           </div>
         </li>
 
@@ -3039,9 +3114,15 @@ def test {
           <button class="expand">Expression obfuscation</button>
           <div class="reveal">
             <p>
-              Rewrites eligible 32-bit arithmetic and bitwise operations using mixed Boolean arithmetic. Combines adjacent expressions, simplifies branches, and stores integers and strings in local arrays.
+              Rewrites eligible 32-bit arithmetic and bitwise operations using mixed Boolean arithmetic. Addition, subtraction, AND, OR, and XOR choose among nine form combinations; multiplication retains 32-bit results. Operands are evaluated once. Repeated literals use function-local constant storage.
               Enable this pass with <code>--js-obfuscate-expressions</code> or <code>jsObfuscateExpressions: true</code> in the JavaScript API.
             </p>
+            <p>Before:</p>
+            <pre class="js">const result = (left() + right()) | 0;</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">const a = left(), b = right();
+const result = ((a ^ b) + ((a &amp; b) &lt;&lt; 1)) | 0;</pre>
+            <p>This is one addition identity among the generated forms. Both operands run once and the result retains signed 32-bit behavior.</p>
           </div>
         </li>
 
@@ -3049,9 +3130,27 @@ def test {
           <button class="expand">Function tables and multiplexing</button>
           <div class="reveal">
             <p>
-              Routes private global calls through a computed table. Functions with different signatures can share a body selected by a numeric argument. The original functions remain callable as callbacks.
+              Interleaves basic blocks from eligible private global functions in one shuffled dispatcher, sharing argument and local registers and constant storage. Computed table calls select entry states with predicates that constrain every selector bit. Adapters preserve callback identity and arity. Recursion and escaping closures retain independent activation frames.
               Enable this pass with <code>--js-obfuscate-calls</code> or <code>jsObfuscateCalls: true</code> in the JavaScript API.
             </p>
+            <p>Before:</p>
+            <pre class="js">function up(n) { const x = n + 1; return x * 2; }
+function down(n) { const x = n - 1; return x * 3; }
+const result = up(4);</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">// Shared dispatcher: blocks from both functions are interleaved.
+function a(selector, args) {
+  let r = args[0], s = entryFor(selector);
+  for (;;) switch (s) {
+    case 41: return r * 3;       // down: second block
+    case 7: r += 1; s = 29; break; // up: first block
+    case 29: return r * 2;       // up: second block
+    case 13: r -= 1; s = 41; break; // down: first block
+  }
+}
+const b = [a];
+const result = tableCall(b, seed1, seed2, upSelector, [4]);</pre>
+            <p>entryFor and tableCall stand for omitted selector predicates and computed table lookup. The real dispatcher uses encoded state transitions and full-bit selector checks; it does not merely wrap each complete function in a switch case.</p>
           </div>
         </li>
 
@@ -3059,9 +3158,15 @@ def test {
           <button class="expand">String encoding</button>
           <div class="reveal">
             <p>
-              Stores nonempty string expressions in a shared pool and decodes them on access. Property names and comments can remain visible. Anyone with the output can recover the strings.
+              Encodes nonempty string expressions, ordinary object keys, dotted properties, and imported property paths in a shared seeded pool. Repeated property names decode into local constant storage once per activation. The character constructor is captured at startup. Declaration names, root host bindings, and special dynamic <code>__proto__</code> literal syntax can remain visible. Anyone with the output can recover the strings.
               Enable this pass with <code>--js-obfuscate-strings</code> or <code>jsObfuscateStrings: true</code> in the JavaScript API.
             </p>
+            <p>Before:</p>
+            <pre class="js">return item.message + "Hello";</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">const a = decode(pool, propertyOffset, 7, propertySeed);
+return item[a] + decode(pool, textOffset, 5, textSeed);</pre>
+            <p>decode represents the emitted seeded feedback decoder: each UTF-16 unit is XORed with an evolving key that also incorporates the decoded unit. The pool holds encoded numbers for both "message" and "Hello". Helpers and pool setup are omitted.</p>
           </div>
         </li>
 
@@ -3069,9 +3174,25 @@ def test {
           <button class="expand">Control flow flattening</button>
           <div class="reveal">
             <p>
-              Shuffles statements, branches, and nested loops into a state machine. Exception handlers, switches, and loops whose jumps depend on them retain their original structure.
+              Shuffles statements, branches, and nested loops into a state machine. Two local state shares change on each transition; edges encode differences from the current state. Exception handlers, switches, and loops whose jumps depend on them retain native structure. Multiplexed groups use a common dispatcher even when this standalone pass is disabled.
               Enable this pass with <code>--js-flatten-control-flow</code> or <code>jsFlattenControlFlow: true</code> in the JavaScript API.
             </p>
+            <p>Before:</p>
+            <pre class="js">let a = 5;
+if (condition) a += 7;
+return a / 2;</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">let a, s = 12, t = 9;
+for (;;) switch (s ^ t) {
+  case 17: return a / 2;
+  case 5:
+    a = 5;
+    if (condition) { s ^= 3; t ^= 15; }
+    else { s ^= 7; t ^= 19; }
+    break;
+  case 9: a += 7; s ^= 6; t ^= 30; break;
+}</pre>
+            <p>The two state shares select 5 → 9 → 17 when condition is true, or 5 → 17 otherwise. Both shares change at every transition; case order differs from execution order.</p>
           </div>
         </li>
 
@@ -3079,9 +3200,17 @@ def test {
           <button class="expand">Import binding</button>
           <div class="reveal">
             <p>
-              Captures imported functions and concrete prototype methods at startup. Imports must already exist when the script loads. Later replacements and instance overrides have no effect on captured calls.
+              Captures imported functions and concrete prototype methods with their receivers at startup. Imports must already exist when the script loads; later replacements and instance overrides do not affect captured calls. Captured accessors run on the actual receiver before argument evaluation. Generic calls and renamed host paths follow the same rules. Direct <code>eval</code> keeps its lexical semantics.
               Enable this pass with <code>--js-bind-imports</code> or <code>jsBindImports: true</code> in the JavaScript API.
             </p>
+            <p>Before:</p>
+            <pre class="js">const result = Math.max(left(), right());</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">// Captured while the script loads:
+const a = Math, b = a.max;
+// Later, using the captured native invocation primitive:
+const result = invoke(b, a, [left(), right()]);</pre>
+            <p>invoke stands for the captured receiver-preserving invocation helper. Replacing Math.max after startup no longer changes this call. Accessors and direct eval require their special handling described above.</p>
           </div>
         </li>
 
@@ -3089,9 +3218,23 @@ def test {
           <button class="expand">Dead code injection</button>
           <div class="reveal">
             <p>
-              Copies up to four statements from the same function into an unreachable branch or dispatcher case. The compiler prefers existing branches and generates a small decoy if no statements qualify.
+              Samples real statement runs, preferring branch bodies, and places multiple decoys among live statements or behind guarded dispatcher edges. Multiplexed members can share samples. Six predicate families use paired runtime witnesses from live constant storage. Variations include always-true wrappers, false writes, guarded repairs of mutable local integer literals, and short-circuit conditions. Repairs cache the real value before writing junk; source conditions execute once, and dead copies put the false predicate first. Unsafe jumps, lambdas, and <code>super</code> are excluded from samples.
               Enable this pass with <code>--js-inject-dead-code</code> or <code>jsInjectDeadCode: true</code> in the JavaScript API.
             </p>
+            <p>Before:</p>
+            <pre class="js">let a = 5;
+if (condition()) a += 7;
+return a / 2;</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">const p = trueWitness(constants);
+const q = falseWitness(constants);
+let a = 1;
+if (p) a = 5;                       // guarded repair
+if (q) { a = 2; }                   // false write
+if (q &amp;&amp; condition()) { a += 7; }    // dead sampled branch
+if (condition() &amp;&amp; p) { a += 7; }    // live branch
+return a / 2;</pre>
+            <p>The witness calls stand for nonliteral predicates over paired runtime values, not literal true/false constants. This illustration combines several possible variants; condition() still executes once. Real branch content is sampled from eligible source statements.</p>
           </div>
         </li>
 
@@ -3099,9 +3242,18 @@ def test {
           <button class="expand">Stateful value iterators</button>
           <div class="reveal">
             <p>
-              Reads local constants and enabled function and import tables through sequential iterators. Each iterator expires after one second. If a sequence expires, the program uses its original values.
+              Protects constants and enabled function, multiplex, and import tables with private random-access readers. Each read changes physical storage and inverse maps. Tickets reject replay and out-of-order reads without 32-bit wrapping. Null-prototype storage resists inherited numeric accessors. A captured monotonic clock, or <code>Date.now</code> fallback, times each lookup: invalid tickets, selectors, or elapsed times permanently invalidate that reader. Pauses between reads do not expire it, and there is no plaintext fallback. Requires ES2015 object-literal prototype semantics.
               Enable this pass with <code>--js-stateful-values</code> or <code>jsStatefulValues: true</code> in the JavaScript API.
             </p>
+            <p>Before:</p>
+            <pre class="js">const values = [7, 11];
+const result = values[1] + values[0];</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">const a = makeReader([7, 11], 83);
+let b = 0;
+const result = a(1 ^ 83 ^ 29, 29, ++b)
+             + a(0 ^ 83 ^ 47, 47, ++b);</pre>
+            <p>makeReader represents the emitted private reader. Each call decodes the logical slot from two shares and its key, swaps physical storage, and advances a nonwrapping ticket. Replaying a ticket invalidates the reader. Slots remain randomly accessible; reads need not follow index order.</p>
           </div>
         </li>
 
@@ -3109,12 +3261,67 @@ def test {
           <button class="expand">Object integrity tags</button>
           <div class="reveal">
             <p>
-              Marks eligible private objects and arrays with non-enumerable symbol properties. A failed identity check can silently corrupt results. It changes up to three writable numeric properties once per guarded object, including objects accessed later. Requires <code>Symbol</code>, <code>WeakMap</code>, and <code>WeakSet</code>.
+              Marks eligible private objects and arrays with non-enumerable symbol properties and tracks identity in a private <code>WeakMap</code>. Copying the tag descriptor does not register a clone. A failure latches silently, then progressively substitutes corrupted private values and references after a randomized number of protected checks. Normal application operations fail downstream; the identity guard emits no explicit integrity exception. Restoring the original object does not reset the latch. This does not authenticate contents or distinguish two registered objects. Requires <code>Symbol</code> and <code>WeakMap</code>.
               Enable this pass with <code>--js-integrity-tags</code> or <code>jsIntegrityTags: true</code> in the JavaScript API.
             </p>
+            <p>Before:</p>
+            <pre class="js">const item = { value: 7 };
+return item.value;</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">const item = a({ value: 7 }, 1); // register identity
+return a(item).value;           // check identity before access</pre>
+            <p>a represents the emitted guard, backed by a private WeakMap and non-enumerable Symbol tag. A forged clone latches failure silently. After a randomized number of protected checks, substituted junk values and then missing references cause later application operations to fail; this access need not throw immediately.</p>
+          </div>
+        </li>
+        <li class="expandable">
+          <button class="expand">Comment stripping</button>
+          <div class="reveal">
+            <p>Removes explanatory output comments. Enable with <code>--js-strip-comments</code> or <code>jsStripComments: true</code>; included in <code>--obfuscate</code>.</p>
+            <p>Before:</p>
+            <pre class="js">// Explain the application algorithm.
+function step(n) { return n + 1; }</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">function step(n) { return n + 1; }</pre>
+            <p>Explanatory comments disappear independently of whitespace minification. With emitComments enabled, #@ annotation comments such as license notices remain.</p>
+          </div>
+        </li>
+        <li class="expandable">
+          <button class="expand">Preserving instance methods</button>
+          <div class="reveal">
+            <p>Vetoes optional method globalization. Enable with <code>--no-globalize-functions</code> or <code>noGlobalizeFunctions: true</code>; this is opt-in even under <code>--obfuscate</code>.</p>
+            <p>Before:</p>
+            <pre class="js">// Default release lowering:
+function advance(self, n) {
+  return self.value = (self.value + n) | 0;
+}
+const result = advance(counter, 3);</pre>
+            <p>After (illustrative):</p>
+            <pre class="js">// Release with --no-globalize-functions:
+Counter.prototype.advance = function(n) {
+  return this.value = (this.value + n) | 0;
+};
+const result = counter.advance(3);</pre>
+            <p>Ordinary instance calls stay on the prototype even in release mode. Names may still be mangled, and mandatory language lowering still runs.</p>
           </div>
         </li>
       </ul>
+
+      <p>
+        Injected helpers, parameters, and locals use compiler temporary symbols and mangled names, even with <code>jsMangle: false</code>.
+        Their name assignments vary between emissions and reserve source bindings and implicit host references.
+      </p>
+      <p>
+        <code>--js-strip-comments</code> (<code>jsStripComments</code> in the API) removes explanatory comments and is enabled by <code>--obfuscate</code>.
+        <code>--emit-comments</code> retains <code>#@</code> annotation comments, such as license notices.
+      </p>
+      <p>
+        To preserve ordinary instance-method calls in release output, enable <code>--no-globalize-functions</code>
+        or <code>noGlobalizeFunctions: true</code>. This veto is opt-in even under <code>--obfuscate</code>, and overrides release settings and optional globalization for <code>@alwaysinline</code>.
+        Required lowering of enum, wrapped, imported-extension, and default-interface methods still runs. Mixins that require globalization are rejected.
+        Keeping methods also reduces the candidates for global-function multiplexing.
+        The API respects an explicit <code>globalizeAllFunctions: false</code> in release mode as well.
+      </p>
+      <pre>node out/skewc.js program.sk --output-file=compiled.js --release --obfuscate --no-globalize-functions</pre>
 
       <p>
         The experimental <span class="chunk">"--js-array-records"</span> flag uses arrays for some private records. This can make the generated JavaScript smaller, although it may run more slowly.
@@ -3165,6 +3372,7 @@ def test {
                 <label title="--fold-constants" data-release><input type="checkbox" name="foldAllConstants"> Fold constants</label>
                 <label title="--inline-functions" data-release><input type="checkbox" name="inlineAllFunctions"> Inline functions</label>
                 <label title="--globalize-functions" data-release><input type="checkbox" name="globalizeAllFunctions"> Globalize functions</label>
+                <label title="Keep ordinary instance methods even in release mode (--no-globalize-functions)"><input type="checkbox" name="noGlobalizeFunctions"> Preserve instance methods</label>
                 <label title="--js-mangle" data-js data-release><input type="checkbox" name="jsMangle"> Mangle names</label>
                 <label title="--js-minify" data-js data-release><input type="checkbox" name="jsMinify"> Minify output</label>
                 <label title="--js-array-records" data-js><input type="checkbox" name="jsArrayRecords"> Use array records</label>
@@ -3188,8 +3396,9 @@ def test {
                 <label title="--js-flatten-control-flow" data-js><input type="checkbox" name="jsFlattenControlFlow"> Flatten control flow</label>
                 <label title="--js-bind-imports" data-js><input type="checkbox" name="jsBindImports"> Bind imports at startup</label>
                 <label title="--js-inject-dead-code" data-js><input type="checkbox" name="jsInjectDeadCode"> Inject dead code</label>
-                <label title="--js-stateful-values" data-js><input type="checkbox" name="jsStatefulValues"> Use stateful iterators</label>
+                <label title="--js-stateful-values" data-js><input type="checkbox" name="jsStatefulValues"> Protect value tables</label>
                 <label title="--js-integrity-tags" data-js><input type="checkbox" name="jsIntegrityTags"> Check integrity tags</label>
+                <label title="--js-strip-comments" data-js><input type="checkbox" name="jsStripComments"> Strip comments</label>
               </div>
             </fieldset>
           </div>

@@ -634,9 +634,10 @@
       }],
     }));
 
-    tooltipWorker.compileAsync({
+    tooltipWorker.compileAsync(Object.assign({}, compilerOptions, {
       type: 'compile',
       target: currentTarget,
+      release: isRelease,
       stopAfterResolve: true,
       defines: {
         RELEASE: isRelease.toString(),
@@ -645,7 +646,7 @@
         name: '<stdin>',
         contents: editor.getValue(),
       }],
-    });
+    }));
   }
 
   function renderCharacterWrapHack() {
@@ -781,10 +782,15 @@
       forEach.call(options, function(input) {
         var label = input.parentNode;
         var hidden = label.hasAttribute('data-js') && currentTarget !== 'js';
-        var preset = isRelease && label.hasAttribute('data-release');
+        var blocked = input.name === 'globalizeAllFunctions' && !!selected.noGlobalizeFunctions;
+        var preset = isRelease && label.hasAttribute('data-release') && !blocked;
         label.hidden = hidden;
-        input.disabled = hidden || preset;
-        input.checked = preset || !!selected[input.name];
+        input.disabled = hidden || preset || blocked;
+        input.checked = !blocked && (preset || !!selected[input.name]);
+        if (input.name === 'globalizeAllFunctions') {
+          label.title = blocked ? 'Disabled by Preserve instance methods' : '--globalize-functions';
+          if (blocked) compilerOptions.globalizeAllFunctions = false;
+        }
         if (hidden) return;
         if (input.checked && !preset) {
           compilerOptions[input.name] = true;
